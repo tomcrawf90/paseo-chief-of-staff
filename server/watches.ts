@@ -1,16 +1,16 @@
 /**
  * The watch runner: runs the scripts in the home's `watches/` folder on their schedules while the
- * daemon is up, and sends the first mate whatever they print.
+ * daemon is up, and sends the chief of staff whatever they print.
  *
  * Paseo's own schedules always prompt an agent, and most runs of a watch should cost nothing, so the
  * plugin keeps its own clock: a timer on each minute's boundary that runs every enabled, valid watch
  * whose schedule (`watch-schedule.ts`) matches that minute. A run prints nothing — the usual case —
- * and nothing happens. A run that prints something is queued, and the queue goes to the first mate in
- * one message once it is idle: `<firstmate-watch>` blocks one after another, one per run, each holding
+ * and nothing happens. A run that prints something is queued, and the queue goes to the chief of staff in
+ * one message once it is idle: `<chief-of-staff-watch>` blocks one after another, one per run, each holding
  * everything that run printed, and nothing of the plugin's — how the output is to be read, and what in it is quoted from
- * others, is for the script to say. While it is mid-turn, or while there is no first mate at all,
+ * others, is for the script to say. While it is mid-turn, or while there is no chief of staff at all,
  * the queue waits, at most `MAX_QUEUED` long, the oldest dropped first and the drop counted in the
- * next message, as a `<firstmate-watch-dropped count="N"/>` ahead of its blocks.
+ * next message, as a `<chief-of-staff-watch-dropped count="N"/>` ahead of its blocks.
  *
  * Guardrails: a run has `WATCH_TIMEOUT_MS`; its output is clipped to `MAX_OUTPUT_CHARS`, with a
  * marker; a watch still running when it is due again is not started twice; and a watch that fails —
@@ -19,21 +19,21 @@
  *
  * A script runs in the home with the daemon's environment and these:
  *
- *     FIRSTMATE_HOME         the first mate's home
- *     FIRSTMATE_BACKLOG      <home>/data/backlog.md
- *     FIRSTMATE_WATCH_NAME   the script's file name
- *     FIRSTMATE_WATCH_STATE  a directory of its own to remember what it last saw, kept across runs:
- *                            $PASEO_HOME/plugin-data/firstmate/watch-state/<name>/
+ *     CHIEF_OF_STAFF_HOME         the chief of staff's home
+ *     CHIEF_OF_STAFF_BACKLOG      <home>/data/backlog.md
+ *     CHIEF_OF_STAFF_WATCH_NAME   the script's file name
+ *     CHIEF_OF_STAFF_WATCH_STATE  a directory of its own to remember what it last saw, kept across runs:
+ *                            $PASEO_HOME/plugin-data/chief-of-staff/watch-state/<name>/
  *
  * What the board shows of each watch and the queue itself are kept in
- * `$PASEO_HOME/plugin-data/firstmate/watches.json`, so a plugin reload neither loses an output a
+ * `$PASEO_HOME/plugin-data/chief-of-staff/watches.json`, so a plugin reload neither loses an output a
  * watch has already moved past nor forgets that a failure was reported.
  */
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import type { WatchResult, WatchSummary } from "../shared/fleet";
+import type { WatchResult, WatchSummary } from "../shared/roster";
 import { serialized } from "./serialize";
 import { TEMPLATES, message } from "./templates";
 import { BUILT_IN_WATCHES, builtInStates, listWatches, seedWatches, type WatchFile } from "./watch-files";
@@ -41,11 +41,11 @@ import { runWatchScript, type RunResult } from "./watch-run";
 import { isDue } from "./watch-schedule";
 
 export const WATCH_TIMEOUT_MS = 2 * 60 * 1000;
-/** The most of one run's output sent to the first mate. */
+/** The most of one run's output sent to the chief of staff. */
 export const MAX_OUTPUT_CHARS = 16000;
 /** The most of a failed run's stderr sent, from its end. */
 export const MAX_ERROR_CHARS = 1500;
-/** Outputs waiting for the first mate; past this the oldest go. */
+/** Outputs waiting for the chief of staff; past this the oldest go. */
 export const MAX_QUEUED = 20;
 /**
  * The most one catch-up message may hold, tags and all. Past it the oldest blocks go whole — never one
@@ -54,8 +54,8 @@ export const MAX_QUEUED = 20;
 export const MAX_MESSAGE_CHARS = 32000;
 const MINUTE_MS = 60 * 1000;
 /**
- * After the first mate's turn ends, when to try the queue: its snapshot can still say running for a
- * moment, and a turn it starts straight away — a crewmate's finish note — has to be waited out, not
+ * After the chief of staff's turn ends, when to try the queue: its snapshot can still say running for a
+ * moment, and a turn it starts straight away — a worker's finish note — has to be waited out, not
  * interrupted. The minute's tick catches anything later.
  */
 export const AFTER_TURN_DELAYS_MS: readonly number[] = [1000, 5000, 15000];
@@ -70,7 +70,7 @@ interface WatchRecord {
   failing: boolean;
 }
 
-/** One thing waiting to be told to the first mate. */
+/** One thing waiting to be told to the chief of staff. */
 export interface QueuedNote {
   name: string;
   ran: string;
@@ -88,19 +88,19 @@ interface RunnerState {
   dropped: number;
 }
 
-/** Whether the note reached the first mate, or has to wait for it — busy, or not there. */
+/** Whether the note reached the chief of staff, or has to wait for it — busy, or not there. */
 export type DeliveryOutcome = "sent" | "wait";
 
 export interface WatchRunnerOptions {
-  /** The first mate's home, or null while no launch has prepared one. */
+  /** The chief of staff's home, or null while no launch has prepared one. */
   home: () => Promise<string | null>;
-  /** Names the captain has switched off. */
+  /** Names the principal has switched off. */
   disabled: () => Promise<readonly string[]>;
-  /** Sends the note, or says to wait: while the first mate is mid-turn, or while there is none. */
+  /** Sends the note, or says to wait: while the chief of staff is mid-turn, or while there is none. */
   deliver: (text: string) => Promise<DeliveryOutcome>;
   /** The runner's own file, `watches.json`. */
   stateFile: string;
-  /** Where each script's `FIRSTMATE_WATCH_STATE` directory goes. */
+  /** Where each script's `CHIEF_OF_STAFF_WATCH_STATE` directory goes. */
   scriptStateRoot: string;
   now?: () => Date;
   run?: typeof runWatchScript;
@@ -142,7 +142,7 @@ function tail(text: string, max: number): string {
 
 /**
  * What a script prints cannot open or close a tag of any kind: not its own block, not a dropped count,
- * and not another envelope the first mate is told to trust — `<firstmate-board>`, `<paseo-system>`, or
+ * and not another envelope the chief of staff is told to trust — `<chief-of-staff-board>`, `<paseo-system>`, or
  * whatever comes next. Every `<` that begins something tag-shaped becomes `&lt;`; any other `<` stays.
  */
 export function quoted(text: string): string {
@@ -151,7 +151,7 @@ export function quoted(text: string): string {
 
 /**
  * The whole message for a batch: the blocks one after another, oldest first, and nothing else —
- * `<firstmate-watch-dropped count="N"/>` first when older ones were dropped (`templates/messages/watch-*.md`).
+ * `<chief-of-staff-watch-dropped count="N"/>` first when older ones were dropped (`templates/messages/watch-*.md`).
  */
 export async function watchNote(notes: readonly QueuedNote[], dropped: number): Promise<string> {
   return compose(await Promise.all(notes.map(block)), dropped);
@@ -229,7 +229,7 @@ export class WatchRunner {
         if (this.aborter.signal.aborted) return;
         // A timer can fire a hair early; a late one (the Mac asleep) checks the minute it woke in.
         const at = new Date(Math.max(Date.now(), target));
-        void this.tick(at).catch((error: unknown) => console.error("[firstmate] a watch tick failed:", error));
+        void this.tick(at).catch((error: unknown) => console.error("[chief-of-staff] a watch tick failed:", error));
         next();
       }, target - Date.now() + 50);
     };
@@ -250,7 +250,7 @@ export class WatchRunner {
     const home = await this.options.home();
     if (home === null) return;
     await seedWatches(home).catch((error: unknown) => {
-      console.error("[firstmate] could not write the built-in watches:", error);
+      console.error("[chief-of-staff] could not write the built-in watches:", error);
     });
     const [watches, disabled] = await Promise.all([listWatches(home), this.options.disabled()]);
     const off = new Set(disabled);
@@ -274,10 +274,10 @@ export class WatchRunner {
         cwd: home,
         env: {
           ...(this.options.env ?? process.env),
-          FIRSTMATE_HOME: home,
-          FIRSTMATE_BACKLOG: join(home, "data", "backlog.md"),
-          FIRSTMATE_WATCH_NAME: watch.name,
-          FIRSTMATE_WATCH_STATE: stateDirectory,
+          CHIEF_OF_STAFF_HOME: home,
+          CHIEF_OF_STAFF_BACKLOG: join(home, "data", "backlog.md"),
+          CHIEF_OF_STAFF_WATCH_NAME: watch.name,
+          CHIEF_OF_STAFF_WATCH_STATE: stateDirectory,
         },
         timeoutMs: this.timeoutMs,
         // Bytes, a little over the characters sent, so the marker can say something was cut.
@@ -335,8 +335,8 @@ export class WatchRunner {
   }
 
   /**
-   * Sends everything queued as one message, if the first mate can take it. One flush at a time, so two
-   * triggers landing together — a run finishing as the first mate's turn ends — cannot send it twice.
+   * Sends everything queued as one message, if the chief of staff can take it. One flush at a time, so two
+   * triggers landing together — a run finishing as the chief of staff's turn ends — cannot send it twice.
    */
   flush(): Promise<void> {
     const run = this.flushing.then(() => this.flushOnce());
@@ -345,7 +345,7 @@ export class WatchRunner {
   }
 
   /**
-   * The first mate has just ended a turn: try the queue a few times over the next seconds rather than
+   * The chief of staff has just ended a turn: try the queue a few times over the next seconds rather than
    * once now. Every try asks whether it is mid-turn — a newer turn may already have started, and a
    * message sent into it could replace it where the provider cannot steer.
    */
@@ -355,7 +355,7 @@ export class WatchRunner {
         this.afterTurn.delete(timer);
         if (this.aborter.signal.aborted) return;
         void this.flush().catch((error: unknown) => {
-          console.error("[firstmate] could not send the watches' output after the first mate's turn:", error);
+          console.error("[chief-of-staff] could not send the watches' output after the chief of staff's turn:", error);
         });
       }, delay);
       this.afterTurn.add(timer);
@@ -373,7 +373,7 @@ export class WatchRunner {
     try {
       outcome = await this.options.deliver(note.text);
     } catch (error) {
-      console.error("[firstmate] could not send the watches' output to the first mate:", error);
+      console.error("[chief-of-staff] could not send the watches' output to the chief of staff:", error);
       return;
     }
     if (outcome !== "sent") return;
@@ -440,7 +440,7 @@ export class WatchRunner {
       await writeFile(temporary, `${JSON.stringify(state, null, 2)}\n`, "utf8");
       await rename(temporary, path);
     }).catch((error: unknown) => {
-      console.error(`[firstmate] could not save ${path}:`, error);
+      console.error(`[chief-of-staff] could not save ${path}:`, error);
     });
   }
 }
@@ -479,7 +479,7 @@ export async function readState(path: string): Promise<RunnerState> {
     raw = JSON.parse(await readFile(path, "utf8"));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-      console.error(`[firstmate] ${path} could not be read, starting afresh: ${describe(error)}`);
+      console.error(`[chief-of-staff] ${path} could not be read, starting afresh: ${describe(error)}`);
     }
     return { watches: {}, queue: [], dropped: 0 };
   }

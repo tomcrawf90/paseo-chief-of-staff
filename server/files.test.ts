@@ -19,10 +19,10 @@ afterEach(async () => {
 });
 
 async function home(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "firstmate-files-"));
+  const dir = await mkdtemp(join(tmpdir(), "chief-of-staff-files-"));
   tempDirs.push(dir);
   await mkdir(join(dir, "data", "fix-login"), { recursive: true });
-  await writeFile(join(dir, "AGENTS.md"), "# First mate\n");
+  await writeFile(join(dir, "AGENTS.md"), "# Chief of staff\n");
   await writeFile(join(dir, "data", "backlog.md"), "## In flight\n");
   await writeFile(join(dir, "data", "fix-login", "brief.md"), "brief");
   return dir;
@@ -53,7 +53,7 @@ describe("listDirectory", () => {
 
   it("refuses a symlink that leads outside the home", async () => {
     const dir = await home();
-    const outside = await mkdtemp(join(tmpdir(), "firstmate-outside-"));
+    const outside = await mkdtemp(join(tmpdir(), "chief-of-staff-outside-"));
     tempDirs.push(outside);
     await writeFile(join(outside, "secret.txt"), "no");
     await symlink(outside, join(dir, "escape"));
@@ -83,7 +83,7 @@ describe("writeTextFile", () => {
     });
     expect(await readFile(join(dir, "data", "backlog.md"), "utf8")).toBe("mine");
 
-    // The first mate writes the file after the editor opened it.
+    // The chief of staff writes the file after the editor opened it.
     await writeFile(join(dir, "data", "backlog.md"), "theirs");
     const later = new Date(saved.modifiedMs + 5000);
     await utimes(join(dir, "data", "backlog.md"), later, later);
@@ -96,7 +96,7 @@ describe("writeTextFile", () => {
     expect(await readFile(join(dir, "data", "backlog.md"), "utf8")).toBe("mine again");
   });
 
-  it("refuses a save the first mate beats while it is being staged, and leaves no temporary file", async () => {
+  it("refuses a save the chief of staff beats while it is being staged, and leaves no temporary file", async () => {
     const dir = await home();
     const path = join(dir, "data", "backlog.md");
     const opened = await readTextFile(dir, "data/backlog.md");
@@ -117,7 +117,7 @@ describe("writeTextFile", () => {
     expect((await readdir(join(dir, "data"))).sort()).toEqual(["backlog.md", "fix-login"]);
   });
 
-  it("refuses creating a file the first mate creates while it is being staged", async () => {
+  it("refuses creating a file the chief of staff creates while it is being staged", async () => {
     const dir = await home();
     const path = join(dir, "notes.md");
     const save = writeTextFile(

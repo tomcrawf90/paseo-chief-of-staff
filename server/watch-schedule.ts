@@ -14,7 +14,7 @@
  * restricted, a minute matches either.
  *
  * Local time is the timezone of the process Paseo's daemon runs in (`TZ`, else the machine's), so
- * `0 9 * * 1-5` is nine in the morning where the captain's Mac is. A minute the daemon was not
+ * `0 9 * * 1-5` is nine in the morning where the principal's Mac is. A minute the daemon was not
  * running for — asleep, stopped — is not made up afterwards; the watch runs at its next match.
  */
 

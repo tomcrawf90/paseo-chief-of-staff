@@ -1,10 +1,10 @@
 /**
- * The first mate's home as files: listed, read and written from the panel.
+ * The chief of staff's home as files: listed, read and written from the panel.
  *
  * Paths are relative to the home, `/`-separated, with `""` for the home
  * itself. The daemon refuses anything that resolves outside it — `..`, an
  * absolute path, a symlink pointing elsewhere — so the panel can only ever
- * reach what the first mate can write.
+ * reach what the chief of staff can write.
  */
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
@@ -22,13 +22,13 @@ export const HomeEntrySchema = z.object({
 export type HomeEntry = z.infer<typeof HomeEntrySchema>;
 
 export const listHomeFiles = defineRpc({
-  name: "firstmate.files.list",
+  name: "chief-of-staff.files.list",
   input: z.object({ path: z.string().default("") }),
   output: z.object({ home: z.string(), path: z.string(), entries: z.array(HomeEntrySchema) }),
 });
 
 export const readHomeFile = defineRpc({
-  name: "firstmate.files.read",
+  name: "chief-of-staff.files.read",
   input: z.object({ path: z.string().min(1) }),
   output: z.object({
     path: z.string(),
@@ -43,12 +43,12 @@ export const readHomeFile = defineRpc({
 
 /**
  * Saves a file. `expectedModifiedMs` is the modification time the editor
- * opened it at: a file changed since — the first mate writes these files too
+ * opened it at: a file changed since — the chief of staff writes these files too
  * — is refused unless `force`, so neither side silently loses the other's
  * edit. `null` creates a new file, and refuses one that already exists.
  */
 export const writeHomeFile = defineRpc({
-  name: "firstmate.files.write",
+  name: "chief-of-staff.files.write",
   input: z.object({
     path: z.string().min(1),
     content: z.string().max(MAX_EDITABLE_BYTES),

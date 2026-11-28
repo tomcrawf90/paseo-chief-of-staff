@@ -1,7 +1,7 @@
 /**
- * The first mate's backlog, `data/backlog.md` in its home.
+ * The chief of staff's backlog, `data/backlog.md` in its home.
  *
- * The first mate writes it with its own file tools and the board reads it, so
+ * The chief of staff writes it with its own file tools and the board reads it, so
  * the format is a contract between an agent and a parser. It is kept to what
  * an agent reliably reproduces — three headings and one line per item — and the
  * parser is lenient about everything else: unknown `(key: value)` groups are
@@ -9,23 +9,23 @@
  * skipped rather than failing the board.
  *
  *     ## In flight
- *     - [ ] fix-flaky-login - Fix the flaky login test (project: web) (kind: ship) (mode: direct-PR) (agent: 3f2a…)
+ *     - [ ] fix-flaky-login - Fix the flaky login test (project: web) (kind: build) (mode: direct-PR) (agent: 3f2a…)
  *     ## Queued
  *     - [ ] dark-mode - Add dark mode (project: web) (blocked-by: fix-flaky-login)
- *     - [ ] pick-db - Choose the database (kind: captain) (hold: Postgres or SQLite?) (actions: Postgres => Use Postgres for web | SQLite => Use SQLite for web)
+ *     - [ ] pick-db - Choose the database (kind: decision) (hold: Postgres or SQLite?) (actions: Postgres => Use Postgres for web | SQLite => Use SQLite for web)
  *     ## Done
  *     - [x] fix-typo - Fix the typo https://github.com/you/web/pull/41 (merged 2026-09-21)
  *
  * `(actions: …)` is the one group whose value may hold anything a prompt needs, parentheses and URLs
  * included, so it has its own rules; see `takeActions`.
  *
- * The item shape is `BacklogItem` in `shared/fleet.ts`, which the board draws.
+ * The item shape is `BacklogItem` in `shared/roster.ts`, which the board draws.
  */
-import type { BacklogItem, BacklogSection, CardAction } from "../shared/fleet";
+import type { BacklogItem, BacklogSection, CardAction } from "../shared/roster";
 
 const SECTION_HEADINGS: ReadonlyArray<[RegExp, BacklogSection]> = [
   [/^in[\s-]*flight\b/i, "in-flight"],
-  [/^(queued|queue|next|charted)\b/i, "queued"],
+  [/^(queued|queue|next)\b/i, "queued"],
   [/^(done|landed|finished)\b/i, "done"],
 ];
 
@@ -40,7 +40,7 @@ const REPORT_PATH = /\bdata\/[\w.-]+\/report\.md\b/;
 const ID_AND_TITLE = /^([\w.-]{1,64})\s+[-–—]\s+(.*)$/;
 
 const ACTIONS_START = /\(actions\s*:/iy;
-/** Between an action's label and its prompt. bb's FirstMate reads the same field by the same rules. */
+/** Between an action's label and its prompt. bb's Chief of Staff reads the same field by the same rules. */
 const ARROW = " => ";
 /** The characters a backslash makes literal inside `(actions: …)`. Before anything else it is kept. */
 const ESCAPABLE = new Set(["\\", "|", "(", ")"]);
@@ -66,7 +66,7 @@ type Token = { char: string; escaped: boolean };
  *   runs to the end of the line and gives no buttons. Either way the rest of the line still reads.
  * - Only the first field gives buttons; any later one is taken out of the line all the same.
  *
- * bb's FirstMate (`firstmate-crew/server/backlog.ts` in gpambrozio/bb-plugins) has the same function; change
+ * bb's Chief of Staff (`chief-of-staff-team/server/backlog.ts` in gpambrozio/bb-plugins) has the same function; change
  * one only with the other.
  */
 export function takeActions(body: string): { rest: string; actions: CardAction[] } {
@@ -184,7 +184,7 @@ function parseItem(section: BacklogSection, line: string): BacklogItem | null {
     project: field(groups, "project", "repo"),
     kind: field(groups, "kind")?.toLowerCase() ?? null,
     mode: field(groups, "mode"),
-    agentId: field(groups, "agent", "crewmate"),
+    agentId: field(groups, "agent", "worker"),
     hold: field(groups, "hold"),
     actions,
     blockedBy: field(groups, "blocked-by") ?? bareBlocker?.[1] ?? null,

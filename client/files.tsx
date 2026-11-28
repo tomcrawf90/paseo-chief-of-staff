@@ -1,16 +1,16 @@
 /**
- * The first mate's home, as files: browse it, read any text file, edit and
- * save it — the charter, the captain's standing orders, the backlog, the
+ * The chief of staff's home, as files: browse it, read any text file, edit and
+ * save it — the charter, the principal's standing orders, the backlog, the
  * briefs and reports.
  *
- * The first mate writes these same files, so an edit is saved against the
+ * The chief of staff writes these same files, so an edit is saved against the
  * version it was opened at: a file that changed since is refused, and the
  * editor offers to reload theirs or overwrite it with yours. A file changed
  * on disk while open and unedited is simply reloaded. The daemon confines
  * every path to the home (`server/files.ts`).
  *
  * The open folder, the open file and its unsaved text live in module scope,
- * because the surface unmounts every time the captain opens a workspace.
+ * because the surface unmounts every time the principal opens a workspace.
  */
 import type { PluginTheme } from "@getpaseo/plugin";
 import { openExternalUrl, useRpc } from "@getpaseo/plugin/client";
@@ -36,7 +36,7 @@ interface FilesMemory {
 
 let memory: FilesMemory = { dir: "", open: null, preview: false };
 
-const LIST_QUERY = ["firstmate", "files", "list"] as const;
+const LIST_QUERY = ["chief-of-staff", "files", "list"] as const;
 
 /** The plugin rewrites these on every start, so an edit here does not last. */
 const REWRITTEN = new Set(["AGENTS.md", "data/charter.new.md"]);
@@ -56,7 +56,7 @@ function isMarkdown(path: string): boolean {
   return /\.(md|markdown)$/i.test(path);
 }
 
-/** What the captain asked to do, held back while the open file has unsaved changes. */
+/** What the principal asked to do, held back while the open file has unsaved changes. */
 interface PendingAction {
   label: string;
   run: () => void;
@@ -111,13 +111,13 @@ export function FilesView({
   const listing = useQuery({
     queryKey: [...LIST_QUERY, dir],
     queryFn: () => list({ path: dir }),
-    // The first mate writes here; a slow poll keeps the list, and the open file, current.
+    // The chief of staff writes here; a slow poll keeps the list, and the open file, current.
     refetchInterval: 10_000,
   });
 
   const dirty = isDirty(open);
 
-  /** Runs `action` now, or once the captain has decided what to do with unsaved changes. */
+  /** Runs `action` now, or once the principal has decided what to do with unsaved changes. */
   function guarded(label: string, action: () => void): void {
     if (dirty) setPending({ label, run: action });
     else action();
@@ -156,7 +156,7 @@ export function FilesView({
     setError(null);
     write({ path: file.path, content: file.draft, expectedModifiedMs: file.modifiedMs, force })
       .then((result) => {
-        // `memory.open`, not `file`: the captain may have typed on, or opened another file, since.
+        // `memory.open`, not `file`: the principal may have typed on, or opened another file, since.
         const next = markSaved(memory.open, { path: file.path, content: file.draft, modifiedMs: result.modifiedMs });
         setOpen(next);
         void queryClient.invalidateQueries({ queryKey: LIST_QUERY });
@@ -186,8 +186,8 @@ export function FilesView({
       .catch((caught: unknown) => toast.error(errorText(caught)));
   }
 
-  // The first mate changed the open file on disk. Unedited, it is simply
-  // reloaded; edited, the captain is told and chooses.
+  // The chief of staff changed the open file on disk. Unedited, it is simply
+  // reloaded; edited, the principal is told and chooses.
   const onDisk = listing.data?.entries.find((entry) => open !== null && entry.path === open.path);
   const changedOnDisk = open?.kind === "text" && onDisk !== undefined && onDisk.modifiedMs !== open.modifiedMs;
   useEffect(() => {
@@ -196,7 +196,7 @@ export function FilesView({
     // listing them would reload on every keystroke.
   }, [changedOnDisk, dirty]);
 
-  // Opens what was asked for, in its folder — after the captain's say on unsaved changes, like any open.
+  // Opens what was asked for, in its folder — after the principal's say on unsaved changes, like any open.
   useEffect(() => {
     if (request === null) return;
     guarded(`open ${request.path}`, () => {
@@ -425,8 +425,8 @@ export function FilesView({
   } else if (open === null) {
     editorBody = (
       <Text style={styles.muted}>
-        Pick a file to read or edit it. The first mate reads its charter from AGENTS.md and your standing orders
-        from data/captain.md; its backlog, projects and each worker's brief are under data/.
+        Pick a file to read or edit it. The chief of staff reads its charter from AGENTS.md and your standing orders
+        from data/principal.md; its backlog, projects and each worker's brief are under data/.
       </Text>
     );
   } else if (open.kind === "unreadable") {
@@ -539,8 +539,8 @@ export function FilesView({
               tone="info"
               text={
                 open.path === "AGENTS.md"
-                  ? "The plugin writes this file from data/charter.md every time it starts, so edits here last only until then. Change the charter in data/charter.md, and standing orders in data/captain.md."
-                  : "FirstMate's own charter, for comparing with yours. Bring what you want into data/charter.md; this file is rewritten by the plugin and removed when you press Done on the board."
+                  ? "The plugin writes this file from data/charter.md every time it starts, so edits here last only until then. Change the charter in data/charter.md, and standing orders in data/principal.md."
+                  : "Chief of Staff's own charter, for comparing with yours. Bring what you want into data/charter.md; this file is rewritten by the plugin and removed when you press Done on the board."
               }
             />
           ) : null}
@@ -548,7 +548,7 @@ export function FilesView({
             <Banner
               theme={theme}
               tone="warning"
-              text="This file changed on disk while you were editing it — the first mate may have written it."
+              text="This file changed on disk while you were editing it — the chief of staff may have written it."
               action={{ label: "Load theirs", icon: "RefreshCw", onPress: () => load(open.path) }}
             />
           ) : null}

@@ -1,52 +1,52 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 
-import { migrateLegacyFiles, readFirstmateConfig, resolveHome, updateFirstmateConfig } from "./server/config";
+import { migrateLegacyFiles, readChiefOfStaffConfig, resolveHome, updateChiefOfStaffConfig } from "./server/config";
 import { nameHomeOnce } from "./server/home-name";
 import {
-  CaptainSteers,
-  exitCrew,
-  interruptCrew,
+  PrincipalSteers,
+  exitWorker,
+  interruptWorker,
   registerSteerRelay,
-  relaunchCrew,
-  steerCrew,
-} from "./server/crew";
-import { registerCrewSeen } from "./server/crew-seen";
-import { ReportCache, loadFleet, readAgentTools } from "./server/fleet";
+  relaunchWorker,
+  steerWorker,
+} from "./server/team";
+import { registerWorkerSeen } from "./server/worker-seen";
+import { ReportCache, loadRoster, readAgentTools } from "./server/roster";
 import { listDirectory, readTextFile, requireHome, writeTextFile } from "./server/files";
 import { CHARTER_FILE, NEW_CHARTER_FILE, acknowledgeCharter, writeNewCharter } from "./server/charter-file";
 import { isHomeReady, prepareHome, removeSuggestion } from "./server/home";
 import {
-  adoptMate,
-  askMate,
+  adoptChief,
+  askChief,
   commandText,
-  compactMate,
-  launchMate,
+  compactChief,
+  launchChief,
   listCandidates,
-  releaseMate,
-  restartMate,
-} from "./server/mate";
+  releaseChief,
+  restartChief,
+} from "./server/chief";
 import {
   acknowledgeCharter as acknowledgeCharterRpc,
-  adoptMate as adoptMateRpc,
-  askMate as askMateRpc,
-  askMateCommand as askMateCommandRpc,
-  compactMate as compactMateRpc,
+  adoptChief as adoptChiefRpc,
+  askChief as askChiefRpc,
+  askChiefCommand as askChiefCommandRpc,
+  compactChief as compactChiefRpc,
   compareCharter as compareCharterRpc,
   enableAgentTools,
-  exitCrew as exitCrewRpc,
-  interruptCrew as interruptCrewRpc,
-  launchMate as launchMateRpc,
+  exitWorker as exitWorkerRpc,
+  interruptWorker as interruptWorkerRpc,
+  launchChief as launchChiefRpc,
   listCandidates as listCandidatesRpc,
-  loadFleet as loadFleetRpc,
+  loadRoster as loadRosterRpc,
   readConfig,
-  relaunchCrew as relaunchCrewRpc,
-  releaseMate as releaseMateRpc,
+  relaunchWorker as relaunchWorkerRpc,
+  releaseChief as releaseChiefRpc,
   removeSuggestion as removeSuggestionRpc,
-  restartMate as restartMateRpc,
-  steerCrew as steerCrewRpc,
+  restartChief as restartChiefRpc,
+  steerWorker as steerWorkerRpc,
   toggleWatch,
   writeConfig,
-} from "./shared/fleet";
+} from "./shared/roster";
 import { listHomeFiles, readHomeFile, writeHomeFile } from "./shared/files";
 import { startWatches } from "./server/watch-service";
 import { displaySettings } from "./shared/settings";
@@ -54,45 +54,45 @@ import { displaySettings } from "./shared/settings";
 export default function contribute(server: PluginServerContext) {
   migrateLegacyFiles();
   const reports = new ReportCache();
-  const steers = new CaptainSteers();
+  const steers = new PrincipalSteers();
   // The scripts in the home's watches/ folder, run on their schedules; see server/watches.ts.
-  const watches = startWatches(server, readFirstmateConfig);
+  const watches = startWatches(server, readChiefOfStaffConfig);
 
   server.handle(readConfig, async () => {
-    const config = await readFirstmateConfig();
+    const config = await readChiefOfStaffConfig();
     return { config, resolvedHome: resolveHome(config) };
   });
   server.handle(writeConfig, async (patch) => {
-    const config = await updateFirstmateConfig(patch);
+    const config = await updateChiefOfStaffConfig(patch);
     const home = resolveHome(config);
-    // The charter names the crew's model, so a saved change reaches the file
+    // The charter names the team's model, so a saved change reaches the file
     // at once; a home nobody has launched in yet is left for the launch.
     if (await isHomeReady(home)) await prepareHome(home, config);
     return { config, resolvedHome: home };
   });
 
-  server.handle(loadFleetRpc, async (_input, { paseo }) => {
+  server.handle(loadRosterRpc, async (_input, { paseo }) => {
     watches.remember(paseo);
-    const fleet = await loadFleet(paseo, await readFirstmateConfig(), reports, () => watches.runner.summaries());
-    // A first mate launched before the plugin named its home gets its name the first time the board looks.
-    const workspaceId = fleet.mate?.workspaceId ?? null;
-    if (workspaceId !== null && fleet.mateInHome) nameHomeOnce(paseo, workspaceId, fleet.home);
-    return fleet;
+    const roster = await loadRoster(paseo, await readChiefOfStaffConfig(), reports, () => watches.runner.summaries());
+    // A chief of staff launched before the plugin named its home gets its name the first time the board looks.
+    const workspaceId = roster.chief?.workspaceId ?? null;
+    if (workspaceId !== null && roster.chiefInHome) nameHomeOnce(paseo, workspaceId, roster.home);
+    return roster;
   });
   server.handle(enableAgentTools, async (_input, { paseo }) => {
     await paseo.config.patch({ mcp: { injectIntoAgents: true } });
     return { agentTools: (await readAgentTools(paseo)) === true };
   });
 
-  server.handle(launchMateRpc, (input, { paseo }) => launchMate(paseo, input));
-  server.handle(adoptMateRpc, async ({ agentId }, { paseo }) => ({ config: await adoptMate(paseo, agentId) }));
-  server.handle(releaseMateRpc, async () => ({ config: await releaseMate() }));
-  server.handle(restartMateRpc, (_input, { paseo }) => restartMate(paseo));
-  server.handle(compactMateRpc, async (_input, { paseo }) => ({ agentId: await compactMate(paseo) }));
+  server.handle(launchChiefRpc, (input, { paseo }) => launchChief(paseo, input));
+  server.handle(adoptChiefRpc, async ({ agentId }, { paseo }) => ({ config: await adoptChief(paseo, agentId) }));
+  server.handle(releaseChiefRpc, async () => ({ config: await releaseChief() }));
+  server.handle(restartChiefRpc, (_input, { paseo }) => restartChief(paseo));
+  server.handle(compactChiefRpc, async (_input, { paseo }) => ({ agentId: await compactChief(paseo) }));
   server.handle(listCandidatesRpc, (_input, { paseo }) => listCandidates(paseo));
-  server.handle(askMateRpc, async (message, { paseo }) => ({ agentId: await askMate(paseo, message) }));
-  server.handle(askMateCommandRpc, async ({ command, args }, { paseo }) => ({
-    agentId: await askMate(paseo, { text: await commandText(command, args) }),
+  server.handle(askChiefRpc, async (message, { paseo }) => ({ agentId: await askChief(paseo, message) }));
+  server.handle(askChiefCommandRpc, async ({ command, args }, { paseo }) => ({
+    agentId: await askChief(paseo, { text: await commandText(command, args) }),
   }));
   server.handle(toggleWatch, async ({ name, enabled }, { paseo }) => {
     watches.remember(paseo);
@@ -100,25 +100,25 @@ export default function contribute(server: PluginServerContext) {
     return {};
   });
 
-  server.handle(steerCrewRpc, async ({ agentId, text }, { paseo }) => {
-    await steerCrew(paseo, steers, agentId, text);
+  server.handle(steerWorkerRpc, async ({ agentId, text }, { paseo }) => {
+    await steerWorker(paseo, steers, agentId, text);
     return {};
   });
-  server.handle(interruptCrewRpc, async ({ agentId }, { paseo }) => {
-    await interruptCrew(paseo, agentId);
+  server.handle(interruptWorkerRpc, async ({ agentId }, { paseo }) => {
+    await interruptWorker(paseo, agentId);
     return {};
   });
-  server.handle(exitCrewRpc, async ({ agentId }, { paseo }) => {
-    await exitCrew(paseo, agentId);
+  server.handle(exitWorkerRpc, async ({ agentId }, { paseo }) => {
+    await exitWorker(paseo, agentId);
     return {};
   });
-  server.handle(relaunchCrewRpc, async ({ agentId, note }, { paseo }) => ({
-    agentId: await relaunchCrew(paseo, agentId, note),
+  server.handle(relaunchWorkerRpc, async ({ agentId, note }, { paseo }) => ({
+    agentId: await relaunchWorker(paseo, agentId, note),
   }));
 
   // The home as files, for the panel's file view. Confined to the home; see server/files.ts.
   async function home(): Promise<string> {
-    return requireHome(resolveHome(await readFirstmateConfig()));
+    return requireHome(resolveHome(await readChiefOfStaffConfig()));
   }
   server.handle(listHomeFiles, async ({ path }) => {
     const root = await home();
@@ -148,26 +148,26 @@ export default function contribute(server: PluginServerContext) {
   // board's `useSettings` reads and writes valid for this installation.
   server.registerSettings(displaySettings);
 
-  const unregisterRelay = registerSteerRelay(server, steers, readFirstmateConfig);
-  // A crewmate whose finish the first mate has been told about leaves Paseo's "Ready to review"; see server/crew-seen.ts.
-  const unregisterCrewSeen = registerCrewSeen(server, readFirstmateConfig);
+  const unregisterRelay = registerSteerRelay(server, steers, readChiefOfStaffConfig);
+  // A worker whose finish the chief of staff has been told about leaves Paseo's "Ready to review"; see server/worker-seen.ts.
+  const unregisterWorkerSeen = registerWorkerSeen(server, readChiefOfStaffConfig);
 
   // A charter change reaches a home already in use on the next reload, rather
   // than waiting for the next launch. Only a home a launch has prepared: this
   // never creates one.
   void refreshCharter().catch((error: unknown) => {
-    console.error("[firstmate] could not rewrite the charter:", error);
+    console.error("[chief-of-staff] could not rewrite the charter:", error);
   });
 
   return () => {
     unregisterRelay();
-    unregisterCrewSeen();
+    unregisterWorkerSeen();
     watches.stop();
   };
 }
 
 async function refreshCharter(): Promise<void> {
-  const config = await readFirstmateConfig();
+  const config = await readChiefOfStaffConfig();
   const home = resolveHome(config);
   if (await isHomeReady(home)) await prepareHome(home, config);
 }

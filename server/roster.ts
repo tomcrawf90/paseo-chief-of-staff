@@ -1,28 +1,28 @@
 /**
- * The board, assembled on the daemon: the first mate, every crewmate Paseo
- * knows by its labels, the backlog the first mate keeps, and each crewmate's
+ * The board, assembled on the daemon: the chief of staff, every worker Paseo
+ * knows by its labels, the backlog the chief of staff keeps, and each worker's
  * last status line — joined into cards and filed into columns.
  *
  * Nothing here is cached across calls except the status lines, and those are
- * keyed by the agent's `updatedAt`: a crewmate that has not moved is not asked
+ * keyed by the agent's `updatedAt`: a worker that has not moved is not asked
  * for its timeline again, which is what keeps a poll every few seconds cheap
- * with a large crew.
+ * with a large team.
  */
 import { realpath } from "node:fs/promises";
 
 import {
-  CREW_LABELS,
+  WORKER_LABELS,
   type AgentSummary,
   type BacklogItem,
   type ColumnId,
-  type CrewReportSummary,
-  type FirstmateConfig,
-  type Fleet,
-  type FleetCard,
+  type WorkerReportSummary,
+  type ChiefOfStaffConfig,
+  type Roster,
+  type RosterCard,
   type WatchSummary,
-} from "../shared/fleet";
+} from "../shared/roster";
 import { resolveHome } from "./config";
-import { parseCrewReport, reportUrl } from "./crew-report";
+import { parseWorkerReport, reportUrl } from "./worker-report";
 import { readCharterState } from "./charter-file";
 import { isHomeReady, readBacklog, readProjects, readSuggestions } from "./home";
 import type { AgentListOptions, PaseoAgent, PaseoApi, TimelineItem } from "./host-types";
@@ -67,18 +67,18 @@ export async function listAgents(
 }
 
 /**
- * The first mate: the agent the config names, while Paseo still has it.
+ * The chief of staff: the agent the config names, while Paseo still has it.
  *
- * The config is the only source. The agent also carries a `firstmate.role`
- * label, but that is for people (`paseo ls --label firstmate.role=first-mate`)
+ * The config is the only source. The agent also carries a `chief-of-staff.role`
+ * label, but that is for people (`paseo ls --label chief-of-staff.role=chief-of-staff`)
  * and is not consulted here: the SDK cannot take a label off, so falling back
- * to it would bring a released first mate straight back.
+ * to it would bring a released chief of staff straight back.
  */
-export async function resolveMate(
+export async function resolveChief(
   paseo: PaseoApi,
-  config: FirstmateConfig,
+  config: ChiefOfStaffConfig,
 ): Promise<{ agent: PaseoAgent | null; missing: boolean }> {
-  const configured = config.mateAgentId.trim();
+  const configured = config.chiefAgentId.trim();
   if (configured === "") return { agent: null, missing: false };
   const agent = await fetchLiveAgent(paseo, configured);
   return agent === null ? { agent: null, missing: true } : { agent, missing: false };
@@ -88,7 +88,7 @@ export async function resolveMate(
  * One agent, or null when Paseo no longer has it or has archived it. The
  * daemon answers an unknown id with an error ("Agent not found: …") rather
  * than an empty result, so that error is the null; anything else — the
- * daemon unreachable, a timeout — is thrown, because "your first mate is
+ * daemon unreachable, a timeout — is thrown, because "your chief of staff is
  * gone" is the wrong thing to say about a hiccup.
  */
 export async function fetchLiveAgent(paseo: PaseoApi, agentId: string): Promise<PaseoAgent | null> {
@@ -128,14 +128,14 @@ export function closingText(items: readonly TimelineItem[]): string | null {
 
 interface CachedReport {
   updatedAt: string;
-  report: CrewReportSummary | null;
+  report: WorkerReportSummary | null;
 }
 
-/** Each crewmate's last status line, re-read only when the agent has moved. */
+/** Each worker's last status line, re-read only when the agent has moved. */
 export class ReportCache {
   private readonly reports = new Map<string, CachedReport>();
 
-  async reportFor(paseo: PaseoApi, agent: PaseoAgent): Promise<CrewReportSummary | null> {
+  async reportFor(paseo: PaseoApi, agent: PaseoAgent): Promise<WorkerReportSummary | null> {
     const cached = this.reports.get(agent.id);
     // A running turn has not closed yet, so its timeline holds no new status
     // line; the previous one stays on the card until it does.
@@ -144,12 +144,12 @@ export class ReportCache {
     const page = await paseo.agents
       .ref(agent.id)
       .timeline.refetch({ direction: "tail", limit: REPORT_TAIL, projection: "projected" });
-    const report = parseCrewReport(closingText(page.entries.map((entry) => entry.item)));
+    const report = parseWorkerReport(closingText(page.entries.map((entry) => entry.item)));
     this.reports.set(agent.id, { updatedAt: agent.updatedAt, report });
     return report;
   }
 
-  /** Drops agents no longer in the crew, so the map cannot grow for the life of the daemon. */
+  /** Drops agents no longer in the team, so the map cannot grow for the life of the daemon. */
   retain(ids: ReadonlySet<string>): void {
     for (const id of this.reports.keys()) {
       if (!ids.has(id)) this.reports.delete(id);
@@ -158,13 +158,13 @@ export class ReportCache {
 }
 
 /**
- * Where a crewmate belongs. What Paseo knows wins while the agent is busy or
+ * Where a worker belongs. What Paseo knows wins while the agent is busy or
  * stuck — a pending permission, an error, a turn in flight — and the status
- * line decides once its turn has ended. A live crewmate is never Done, even
+ * line decides once its turn has ended. A live worker is never Done, even
  * after `done:` or `resolved:`: the task has landed only once the backlog says
- * so, and until then the first mate still has work to do with it.
+ * so, and until then the chief of staff still has work to do with it.
  */
-export function crewColumn(agent: AgentSummary, report: CrewReportSummary | null): ColumnId {
+export function workerColumn(agent: AgentSummary, report: WorkerReportSummary | null): ColumnId {
   if (agent.pendingPermissions > 0) return "blocked";
   if (agent.status === "error") return "failed";
   if (agent.status === "running" || agent.status === "initializing") return "working";
@@ -177,37 +177,37 @@ export function crewColumn(agent: AgentSummary, report: CrewReportSummary | null
     case "paused":
       return "parked";
     default:
-      // Finished and waiting on the first mate, stopped without saying why,
+      // Finished and waiting on the chief of staff, stopped without saying why,
       // or said "working" and then stopped.
       return "idle";
   }
 }
 
-/** Where a backlog item with no crewmate on it belongs. */
+/** Where a backlog item with no worker on it belongs. */
 export function backlogColumn(item: BacklogItem): ColumnId {
   if (item.section === "done") return "done";
   if (item.section === "in-flight") return "idle";
-  if (item.kind === "captain" || item.hold !== null) return "blocked";
+  if (item.kind === "decision" || item.hold !== null) return "blocked";
   return "queued";
 }
 
-export interface CrewMember {
+export interface WorkerMember {
   agent: AgentSummary;
-  report: CrewReportSummary | null;
+  report: WorkerReportSummary | null;
 }
 
 /**
- * Crewmates and backlog items joined into cards. A crewmate is matched to its
+ * Workers and backlog items joined into cards. A worker is matched to its
  * item by the task label, or by the agent id the item recorded; whatever is
  * left over on either side is a card of its own.
  */
-export function buildCards(backlog: readonly BacklogItem[], crew: readonly CrewMember[]): FleetCard[] {
-  const cards: FleetCard[] = [];
+export function buildCards(backlog: readonly BacklogItem[], team: readonly WorkerMember[]): RosterCard[] {
+  const cards: RosterCard[] = [];
   const claimed = new Set<number>();
 
-  const byUpdate = [...crew].sort((a, b) => b.agent.updatedAt.localeCompare(a.agent.updatedAt));
+  const byUpdate = [...team].sort((a, b) => b.agent.updatedAt.localeCompare(a.agent.updatedAt));
   for (const member of byUpdate) {
-    const taskId = member.agent.labels[CREW_LABELS.task] ?? null;
+    const taskId = member.agent.labels[WORKER_LABELS.task] ?? null;
     const index = backlog.findIndex(
       (item, position) =>
         !claimed.has(position) &&
@@ -218,11 +218,11 @@ export function buildCards(backlog: readonly BacklogItem[], crew: readonly CrewM
     if (index !== -1) claimed.add(index);
     cards.push({
       key: `agent:${member.agent.id}`,
-      column: crewColumn(member.agent, member.report),
+      column: workerColumn(member.agent, member.report),
       taskId: taskId ?? item?.id ?? null,
-      title: item?.title ?? member.agent.title ?? taskId ?? "Untitled crewmate",
-      project: member.agent.labels[CREW_LABELS.project] ?? item?.project ?? null,
-      kind: member.agent.labels[CREW_LABELS.kind] ?? item?.kind ?? null,
+      title: item?.title ?? member.agent.title ?? taskId ?? "Untitled worker",
+      project: member.agent.labels[WORKER_LABELS.project] ?? item?.project ?? null,
+      kind: member.agent.labels[WORKER_LABELS.kind] ?? item?.kind ?? null,
       backlog: item,
       agent: member.agent,
       report: member.report,
@@ -255,15 +255,15 @@ export async function sameDirectory(a: string, b: string): Promise<boolean> {
 }
 
 /**
- * Whether agents get Paseo's own tools. Without them the first mate can talk
- * but cannot start a crewmate or hear from one, so the board says so up front.
+ * Whether agents get Paseo's own tools. Without them the chief of staff can talk
+ * but cannot start a worker or hear from one, so the board says so up front.
  */
 export async function readAgentTools(paseo: PaseoApi): Promise<boolean | null> {
   try {
     const { config } = await paseo.config.get();
     return config.mcp.injectIntoAgents === true;
   } catch (error) {
-    console.error("[firstmate] could not read the daemon config:", error);
+    console.error("[chief-of-staff] could not read the daemon config:", error);
     return null;
   }
 }
@@ -272,16 +272,16 @@ function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export async function loadFleet(
+export async function loadRoster(
   paseo: PaseoApi,
-  config: FirstmateConfig,
+  config: ChiefOfStaffConfig,
   reports: ReportCache,
   watchSummaries: () => Promise<WatchSummary[]> = async () => [],
-): Promise<Fleet> {
+): Promise<Roster> {
   const home = resolveHome(config);
   const warnings: string[] = [];
 
-  const [homeReady, backlog, projects, suggestions, mate, crewAgents, agentTools, charter, watches] = await Promise.all([
+  const [homeReady, backlog, projects, suggestions, chief, workerAgents, agentTools, charter, watches] = await Promise.all([
     isHomeReady(home),
     readBacklog(home).catch((error: unknown) => {
       warnings.push(`The backlog could not be read: ${describe(error)}`);
@@ -295,9 +295,9 @@ export async function loadFleet(
       warnings.push(`The suggestions could not be read: ${describe(error)}`);
       return [];
     }),
-    resolveMate(paseo, config),
-    listAgents(paseo, { labels: { [CREW_LABELS.role]: CREW_LABELS.crewRole } }).catch((error: unknown) => {
-      warnings.push(`Paseo could not list the crew: ${describe(error)}`);
+    resolveChief(paseo, config),
+    listAgents(paseo, { labels: { [WORKER_LABELS.role]: WORKER_LABELS.workerRole } }).catch((error: unknown) => {
+      warnings.push(`Paseo could not list the team: ${describe(error)}`);
       return [];
     }),
     readAgentTools(paseo),
@@ -311,12 +311,12 @@ export async function loadFleet(
     }),
   ]);
 
-  reports.retain(new Set(crewAgents.map((agent) => agent.id)));
-  const crew = await Promise.all(
-    crewAgents.map(async (agent) => ({
+  reports.retain(new Set(workerAgents.map((agent) => agent.id)));
+  const team = await Promise.all(
+    workerAgents.map(async (agent) => ({
       agent: summarizeAgent(agent),
       report: await reports.reportFor(paseo, agent).catch((error: unknown) => {
-        console.error(`[firstmate] could not read the status line of ${agent.id}:`, error);
+        console.error(`[chief-of-staff] could not read the status line of ${agent.id}:`, error);
         return null;
       }),
     })),
@@ -325,15 +325,15 @@ export async function loadFleet(
   return {
     home,
     homeReady,
-    mate: mate.agent === null ? null : summarizeAgent(mate.agent),
-    mateMissing: mate.missing,
-    mateInHome: mate.agent === null ? true : await sameDirectory(mate.agent.cwd, home),
-    cards: buildCards(backlog, crew),
+    chief: chief.agent === null ? null : summarizeAgent(chief.agent),
+    chiefMissing: chief.missing,
+    chiefInHome: chief.agent === null ? true : await sameDirectory(chief.agent.cwd, home),
+    cards: buildCards(backlog, team),
     projects,
     suggestions,
     watches,
     agentTools,
-    // A home nobody has launched in has no charter of the captain's to be out of date.
+    // A home nobody has launched in has no charter of the principal's to be out of date.
     charterOutdated: homeReady && charter !== null && charter.outdated,
     warnings,
   };

@@ -4,10 +4,10 @@ import {
   COLUMN_IDS,
   type AgentSummary,
   type ColumnId,
-  type FleetCard,
+  type RosterCard,
   type WatchResult,
   type WatchSummary,
-} from "../shared/fleet";
+} from "../shared/roster";
 
 export interface ColumnMeta {
   id: ColumnId;
@@ -65,7 +65,7 @@ export const WATCHES_CARD = "watches";
 export type BoardItem = ColumnId | typeof SUGGESTIONS_CARD | typeof WATCHES_CARD;
 
 /**
- * What the wide board lays out: the suggestions card first, when the first mate
+ * What the wide board lays out: the suggestions card first, when the chief of staff
  * has any, then the shown columns, then the watches card when the home has any
  * watches. Each card counts toward `boardRows` like a column, but never folds or
  * moves.
@@ -106,10 +106,10 @@ function splitRows<T>(items: readonly T[], rows: number): T[][] {
 
 /**
  * Whether a card opens the way it was left. One that has moved column since —
- * its crewmate finished, failed, started again — goes back to rest, because
+ * its worker finished, failed, started again — goes back to rest, because
  * the actions it was showing were for where it was; one with something in
  * progress in it (a steer half-typed, an End waiting to be confirmed) stays
- * open, so the move never costs the captain what they were doing.
+ * open, so the move never costs the principal what they were doing.
  */
 export function opensAsLeft(left: { column: ColumnId; inProgress: boolean }, column: ColumnId): boolean {
   return left.inProgress || left.column === column;
@@ -180,9 +180,9 @@ export function contextTone(theme: PluginTheme, percent: number): string {
 const WATCH_RESULTS: Readonly<Record<WatchResult, string>> = {
   never: "not run yet",
   silent: "nothing new",
-  queued: "waiting for the first mate",
-  dropped: "dropped before the first mate could take it",
-  delivered: "sent to the first mate",
+  queued: "waiting for the chief of staff",
+  dropped: "dropped before the chief of staff could take it",
+  delivered: "sent to the chief of staff",
   failed: "failed",
   invalid: "cannot run",
 };
@@ -240,8 +240,8 @@ export function modelLabel(agent: Pick<AgentSummary, "provider" | "model">): str
 }
 
 /** Cards grouped by column, each column in the order the daemon sent them. */
-export function groupCards(cards: readonly FleetCard[]): Map<ColumnId, FleetCard[]> {
-  const groups = new Map<ColumnId, FleetCard[]>(COLUMN_IDS.map((id) => [id, []]));
+export function groupCards(cards: readonly RosterCard[]): Map<ColumnId, RosterCard[]> {
+  const groups = new Map<ColumnId, RosterCard[]>(COLUMN_IDS.map((id) => [id, []]));
   for (const card of cards) groups.get(card.column)?.push(card);
   return groups;
 }
@@ -250,7 +250,7 @@ export function groupCards(cards: readonly FleetCard[]): Map<ColumnId, FleetCard
  * The sentence a failure is worth showing. An RPC that fails in the daemon
  * reaches the app as "Request failed: <the handler's message>
  * requestType=plugin.rpc.invoke.request code=handler_error"; the wrapper is
- * for logs, and the captain gets the message the handler wrote.
+ * for logs, and the principal gets the message the handler wrote.
  */
 export function errorText(caught: unknown): string {
   const raw = caught instanceof Error ? caught.message : String(caught);

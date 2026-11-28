@@ -1,11 +1,11 @@
 /**
- * One crewmate, watched without leaving FirstMate: its card, with every action
+ * One worker, watched without leaving Chief of Staff: its card, with every action
  * the board has, beside its live transcript — the prompt it was given, its
  * reasoning, each tool call and what came back, its plan, and anything it is
  * waiting on, answered here.
  *
- * It takes the board's place — the screen's pane, or the Crew tab on a
- * phone — so the first mate's quick actions stay above it. Paseo's own view of
+ * It takes the board's place — the screen's pane, or the Team tab on a
+ * phone — so the chief of staff's quick actions stay above it. Paseo's own view of
  * the agent is one press away, for what this leaves out: attachments, the
  * model and mode pickers, the full history.
  */
@@ -15,10 +15,10 @@ import { Icon, useToast } from "@getpaseo/plugin/client/react-native";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-import type { FleetCard } from "../shared/fleet";
+import type { RosterCard } from "../shared/roster";
 import { activityRows, type ActivityRow, type PlanStatus } from "./activity-rows";
-import { CrewCard } from "./card";
-import type { MateAsk } from "./card-answer";
+import { WorkerCard } from "./card";
+import type { ChiefAsk } from "./card-answer";
 import { useFollowEnd } from "./follow-end";
 import { agentStatusLabel, agentStatusTone } from "./format";
 import { Markdown } from "./markdown";
@@ -27,7 +27,7 @@ import { Chip, IconButton, JumpToEnd, MONOSPACE, Spinner, errorText } from "./ui
 import { useAgentTimeline } from "./use-timeline";
 import { FONT_SIZE, lineHeightFor } from "./type-scale";
 
-/** How much of a crewmate's history is read: its tail, this many entries long. */
+/** How much of a worker's history is read: its tail, this many entries long. */
 const TIMELINE_LIMIT = 200;
 /** Below this width the card sits above the transcript instead of beside it. */
 const SIDE_BY_SIDE_WIDTH = 680;
@@ -50,7 +50,7 @@ function isLong(text: string): boolean {
   return text.split("\n").length > FOLDED_LINES || text.length > 480;
 }
 
-export function CrewmateView({
+export function WorkerView({
   agentId,
   card,
   theme,
@@ -58,18 +58,18 @@ export function CrewmateView({
   onBack,
   onOpen,
   onChanged,
-  toMate,
+  toChief,
 }: {
   agentId: string;
-  /** Null once the crewmate has left the board — ended, or archived. */
-  card: FleetCard | null;
+  /** Null once the worker has left the board — ended, or archived. */
+  card: RosterCard | null;
   theme: PluginTheme;
   compact: boolean;
   onBack: () => void;
-  /** Opens the crewmate in Paseo; absent where the host gives no navigation. */
+  /** Opens the worker in Paseo; absent where the host gives no navigation. */
   onOpen: (() => void) | null;
   onChanged: () => void;
-  toMate: MateAsk | null;
+  toChief: ChiefAsk | null;
 }) {
   const [width, setWidth] = useState(0);
   const agent = card?.agent ?? null;
@@ -110,13 +110,13 @@ export function CrewmateView({
     card === null ? (
       <Text style={styles.gone}>This worker is no longer on the board — it was ended or archived.</Text>
     ) : (
-      <CrewCard card={card} theme={theme} compact={compact} opener={null} onChanged={onChanged} toMate={toMate} startExpanded={!compact} />
+      <WorkerCard card={card} theme={theme} compact={compact} opener={null} onChanged={onChanged} toChief={toChief} startExpanded={!compact} />
     );
 
   return (
     <View style={styles.screen}>
       <View style={styles.bar}>
-        <IconButton icon="ChevronLeft" label="Crew" showLabel theme={theme} onPress={onBack} />
+        <IconButton icon="ChevronLeft" label="Team" showLabel theme={theme} onPress={onBack} />
         <Text style={styles.title} numberOfLines={1}>
           {card?.title ?? "Worker"}
         </Text>
@@ -158,7 +158,7 @@ function ActivityTranscript({
   onOpen,
 }: {
   agentId: string;
-  /** Changes when the board's poll sees the crewmate change; a second trigger for a re-read. */
+  /** Changes when the board's poll sees the worker change; a second trigger for a re-read. */
   revision: string;
   theme: PluginTheme;
   compact: boolean;

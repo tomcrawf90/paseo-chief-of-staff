@@ -1,6 +1,7 @@
 {
-  "id": "firstmate",
-  "description": "Talk to one first mate; it runs a crew of agents in their own worktrees",
+  "id": "chief-of-staff",
+  "name": "Chief of Staff",
+  "description": "A chief of staff agent that runs a team of agents in their own worktrees, with a live board of the team",
   "requirements": {
     "paseo": ">=0.16.0"
   }

@@ -19,7 +19,7 @@ describe("templates/", () => {
     expect(await filesUnder(await templatesDirectory())).toEqual(listed);
   });
 
-  it("ships in the npm package, which carries only what `files` names", async () => {
+  it("is in the npm package, which carries only what `files` names", async () => {
     const manifest = JSON.parse(await readFile(join(await templatesDirectory(), "..", "package.json"), "utf8")) as {
       files: string[];
     };
@@ -29,8 +29,8 @@ describe("templates/", () => {
 
 describe("withoutNotes and fill", () => {
   it("leave out the notes, then fill only the names given", () => {
-    const template = "<!-- where this goes -->\n\nHome: {{home}}, crew: {{crew}}.\r\n<!-- another -->";
-    expect(fill(withoutNotes(template), { home: "/h" })).toBe("Home: /h, crew: {{crew}}.");
+    const template = "<!-- where this goes -->\n\nHome: {{home}}, team: {{team}}.\r\n<!-- another -->";
+    expect(fill(withoutNotes(template), { home: "/h" })).toBe("Home: /h, team: {{team}}.");
   });
 });
 
@@ -38,11 +38,11 @@ describe("pluginPathIn", () => {
   it("reads the plugin's directory out of `paseo plugin ls --json`", () => {
     const listing = JSON.stringify([
       { id: "herald", path: "/plugins/herald" },
-      { id: "firstmate", path: "/p/node_modules/@gpambrozio/paseo-firstmate", installation: { identity: { kind: "npm" } } },
+      { id: "chief-of-staff", path: "/p/node_modules/@gpambrozio/paseo-chief-of-staff", installation: { identity: { kind: "npm" } } },
     ]);
-    expect(pluginPathIn(listing, "firstmate")).toBe("/p/node_modules/@gpambrozio/paseo-firstmate");
+    expect(pluginPathIn(listing, "chief-of-staff")).toBe("/p/node_modules/@gpambrozio/paseo-chief-of-staff");
     expect(pluginPathIn(listing, "skills")).toBeNull();
-    expect(pluginPathIn("not json", "firstmate")).toBeNull();
-    expect(pluginPathIn(JSON.stringify({ id: "firstmate" }), "firstmate")).toBeNull();
+    expect(pluginPathIn("not json", "chief-of-staff")).toBeNull();
+    expect(pluginPathIn(JSON.stringify({ id: "chief-of-staff" }), "chief-of-staff")).toBeNull();
   });
 });

@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PluginHookEvents, PluginLifecycleRegistration } from "@getpaseo/plugin/server";
 
-import { CREW_LABELS, type FirstmateConfig } from "../shared/fleet";
-import { CaptainSteers, registerSteerRelay, relaunchText, relayText } from "./crew";
+import { WORKER_LABELS, type ChiefOfStaffConfig } from "../shared/roster";
+import { PrincipalSteers, registerSteerRelay, relaunchText, relayText } from "./team";
 import type { PaseoApi, TimelineItem } from "./host-types";
 
-describe("CaptainSteers", () => {
+describe("PrincipalSteers", () => {
   it("hands a steer over only to a turn that read it, once", () => {
-    const steers = new CaptainSteers();
+    const steers = new PrincipalSteers();
     steers.record("a1", "use pnpm");
     steers.record("a1", "and skip the e2e suite");
     // The turn that was running when the steer was sent ends first, without it.
@@ -20,7 +20,7 @@ describe("CaptainSteers", () => {
 
   it("forgets a steer whose send failed, and one nobody answered within the hour", () => {
     let now = 0;
-    const steers = new CaptainSteers(() => now);
+    const steers = new PrincipalSteers(() => now);
     steers.record("a1", "never delivered");
     steers.forget("a1", "never delivered");
     expect(steers.take("a1", ["never delivered"])).toBeNull();
@@ -32,27 +32,27 @@ describe("CaptainSteers", () => {
 });
 
 describe("relayText", () => {
-  it("wraps the exchange for the first mate and clips a long answer", async () => {
+  it("wraps the exchange for the chief of staff and clips a long answer", async () => {
     const text = await relayText({ id: "a1", title: "Fix login" }, ["use pnpm"], `{{title}} ${"x".repeat(5000)}`);
-    expect(text.startsWith("<firstmate-board>")).toBe(true);
-    expect(text).toContain("crewmate a1 (Fix login)");
-    expect(text).toContain("<captain-message>\nuse pnpm\n</captain-message>");
+    expect(text.startsWith("<chief-of-staff-board>")).toBe(true);
+    expect(text).toContain("worker a1 (Fix login)");
+    expect(text).toContain("<principal-message>\nuse pnpm\n</principal-message>");
     expect(text).toContain("[truncated; use get_agent_activity for the rest]");
-    // What the crewmate said is passed on as it is, even where it looks like a placeholder.
+    // What the worker said is passed on as it is, even where it looks like a placeholder.
     expect(text).toContain("<agent-response>\n{{title}} xxx");
     const silent = await relayText({ id: "a1", title: null }, ["hi"], null);
     expect(silent).toContain("(it ended the turn without a message)");
-    expect(silent).toContain("crewmate a1 (a1)");
+    expect(silent).toContain("worker a1 (a1)");
   });
 });
 
 describe("relaunchText", () => {
-  it("names the task when the crewmate carries one, and its title when not", async () => {
+  it("names the task when the worker carries one, and its title when not", async () => {
     expect(
-      await relaunchText({ id: "a1", title: "Fix", labels: { [CREW_LABELS.task]: "fix-login" } }, " tests pass now "),
+      await relaunchText({ id: "a1", title: "Fix", labels: { [WORKER_LABELS.task]: "fix-login" } }, " tests pass now "),
     ).toBe(
-      "ahoy! Relaunch the worker fix-login (crewmate a1) in the same local copy, as step 4 of your stuck-crewmate ladder says.\n" +
-        "The captain's note for the new worker: tests pass now",
+      "Relaunch the worker fix-login (worker a1) in the same local copy, as step 4 of your stuck-worker ladder says.\n" +
+        "The principal's note for the new worker: tests pass now",
     );
     expect(await relaunchText({ id: "a1", title: "Fix", labels: {} }, "go")).toContain('the worker "Fix"');
   });
@@ -74,9 +74,9 @@ describe("registerSteerRelay", () => {
     const paseo = {
       agents: { ref: (id: string) => ({ refresh: async () => ({ agent: { id, archivedAt: null } }), send }) },
     } as unknown as PaseoApi;
-    const steers = new CaptainSteers();
+    const steers = new PrincipalSteers();
     const readTurn = vi.fn(async () => turn);
-    registerSteerRelay(server, steers, async () => ({ mateAgentId: "mate" }) as FirstmateConfig, readTurn);
+    registerSteerRelay(server, steers, async () => ({ chiefAgentId: "chief" }) as ChiefOfStaffConfig, readTurn);
     // The event carries no history, as Paseo's never did; the turn comes from readTurn.
     const end = (outcome: TurnEnded["outcome"] = { kind: "completed" }) =>
       handler!({ agent: { id: "a1", title: "Fix login" }, turnId: "t1", outcome } as unknown as TurnEnded, {
@@ -102,7 +102,7 @@ describe("registerSteerRelay", () => {
     expect(readTurn).toHaveBeenCalledWith(expect.anything(), "a1", "t1");
     expect(send).toHaveBeenCalledTimes(1);
     const [text] = send.mock.calls[0] as unknown as [string];
-    expect(text).toContain("<captain-message>\nuse pnpm\n</captain-message>");
+    expect(text).toContain("<principal-message>\nuse pnpm\n</principal-message>");
     expect(text).toContain("Switched to pnpm.");
     expect(steers.has("a1")).toBe(false);
   });

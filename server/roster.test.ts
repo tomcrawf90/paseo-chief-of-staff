@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { CREW_LABELS, type AgentSummary, type BacklogItem } from "../shared/fleet";
+import { WORKER_LABELS, type AgentSummary, type BacklogItem } from "../shared/roster";
 import { parseBacklog } from "./backlog";
-import { backlogColumn, buildCards, closingText, crewColumn } from "./fleet";
+import { backlogColumn, buildCards, closingText, workerColumn } from "./roster";
 import type { TimelineItem } from "./host-types";
 
 function agent(overrides: Partial<AgentSummary> = {}): AgentSummary {
@@ -18,28 +18,28 @@ function agent(overrides: Partial<AgentSummary> = {}): AgentSummary {
     requiresAttention: false,
     lastError: null,
     updatedAt: "2026-09-22T10:00:00.000Z",
-    labels: { [CREW_LABELS.role]: CREW_LABELS.crewRole, [CREW_LABELS.task]: "fix-login" },
+    labels: { [WORKER_LABELS.role]: WORKER_LABELS.workerRole, [WORKER_LABELS.task]: "fix-login" },
     ...overrides,
   };
 }
 
-describe("crewColumn", () => {
+describe("workerColumn", () => {
   it("lets what Paseo knows win while the agent is busy or stuck", () => {
     const done = { state: "done" as const, text: "PR" };
-    expect(crewColumn(agent({ pendingPermissions: 1, status: "running" }), done)).toBe("blocked");
-    expect(crewColumn(agent({ status: "error" }), done)).toBe("failed");
-    expect(crewColumn(agent({ status: "running" }), done)).toBe("working");
+    expect(workerColumn(agent({ pendingPermissions: 1, status: "running" }), done)).toBe("blocked");
+    expect(workerColumn(agent({ status: "error" }), done)).toBe("failed");
+    expect(workerColumn(agent({ status: "running" }), done)).toBe("working");
   });
 
-  it("files a stopped crewmate by its status line", () => {
-    expect(crewColumn(agent(), { state: "done", text: "" })).toBe("idle");
-    expect(crewColumn(agent(), { state: "resolved", text: "" })).toBe("idle");
-    expect(crewColumn(agent(), { state: "blocked", text: "" })).toBe("blocked");
-    expect(crewColumn(agent(), { state: "needs-decision", text: "" })).toBe("blocked");
-    expect(crewColumn(agent(), { state: "paused", text: "" })).toBe("parked");
-    expect(crewColumn(agent(), { state: "failed", text: "" })).toBe("failed");
-    expect(crewColumn(agent(), { state: "working", text: "" })).toBe("idle");
-    expect(crewColumn(agent(), null)).toBe("idle");
+  it("files a stopped worker by its status line", () => {
+    expect(workerColumn(agent(), { state: "done", text: "" })).toBe("idle");
+    expect(workerColumn(agent(), { state: "resolved", text: "" })).toBe("idle");
+    expect(workerColumn(agent(), { state: "blocked", text: "" })).toBe("blocked");
+    expect(workerColumn(agent(), { state: "needs-decision", text: "" })).toBe("blocked");
+    expect(workerColumn(agent(), { state: "paused", text: "" })).toBe("parked");
+    expect(workerColumn(agent(), { state: "failed", text: "" })).toBe("failed");
+    expect(workerColumn(agent(), { state: "working", text: "" })).toBe("idle");
+    expect(workerColumn(agent(), null)).toBe("idle");
   });
 });
 
@@ -62,8 +62,8 @@ describe("backlogColumn", () => {
     ...overrides,
   });
 
-  it("puts a captain's hold with the blocked work and everything else where its section says", () => {
-    expect(backlogColumn(item({ kind: "captain" }))).toBe("blocked");
+  it("puts a principal's hold with the blocked work and everything else where its section says", () => {
+    expect(backlogColumn(item({ kind: "decision" }))).toBe("blocked");
     expect(backlogColumn(item({ hold: "which?" }))).toBe("blocked");
     expect(backlogColumn(item({}))).toBe("queued");
     expect(backlogColumn(item({ section: "done" }))).toBe("done");
@@ -73,7 +73,7 @@ describe("backlogColumn", () => {
 
 describe("buildCards", () => {
   const backlog = parseBacklog(`## In flight
-- [ ] fix-login - Fix the login (project: web) (kind: ship)
+- [ ] fix-login - Fix the login (project: web) (kind: build)
 - [ ] by-id - Found by agent id (agent: a2)
 - [ ] orphan - Nobody on it
 ## Queued
@@ -82,11 +82,11 @@ describe("buildCards", () => {
 - [x] fix-login - An older task with the same id https://github.com/o/r/pull/1 (merged 2026-09-01)
 `);
 
-  it("joins a crewmate to its item by task label or recorded agent id, and keeps the rest", () => {
+  it("joins a worker to its item by task label or recorded agent id, and keeps the rest", () => {
     const cards = buildCards(backlog, [
       { agent: agent(), report: { state: "done", text: "PR https://github.com/o/r/pull/42" } },
-      { agent: agent({ id: "a2", labels: { [CREW_LABELS.role]: CREW_LABELS.crewRole } }), report: null },
-      { agent: agent({ id: "a3", title: "Stray", labels: { [CREW_LABELS.role]: CREW_LABELS.crewRole } }), report: null },
+      { agent: agent({ id: "a2", labels: { [WORKER_LABELS.role]: WORKER_LABELS.workerRole } }), report: null },
+      { agent: agent({ id: "a3", title: "Stray", labels: { [WORKER_LABELS.role]: WORKER_LABELS.workerRole } }), report: null },
     ]);
     const byKey = new Map(cards.map((card) => [card.key, card]));
 

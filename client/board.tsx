@@ -1,11 +1,11 @@
 /**
- * The crew board: seven columns in the order the captain arranged them, each
+ * The team board: seven columns in the order the principal arranged them, each
  * foldable to a narrow strip. A column with nobody in it is not drawn at all,
  * folded or not. On a wide screen the rest sit in one row when there are three
  * or fewer and in two past that, the extra in the second; on a phone they
  * stack, and a folded column is one line.
  *
- * On a wide screen the first mate's suggestions sit first among the columns,
+ * On a wide screen the chief of staff's suggestions sit first among the columns,
  * as a card that counts toward the rows but never folds or moves. A phone
  * shows them in a tab of their own instead, so the board is given none there.
  * The home's watches are a card after the columns, the same way, and on a
@@ -20,9 +20,9 @@ import { Icon } from "@getpaseo/plugin/client/react-native";
 import { useMemo } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 
-import type { ColumnId, FleetCard, Suggestion, WatchSummary } from "../shared/fleet";
-import { CrewCard } from "./card";
-import type { MateAsk } from "./card-answer";
+import type { ColumnId, RosterCard, Suggestion, WatchSummary } from "../shared/roster";
+import { WorkerCard } from "./card";
+import type { ChiefAsk } from "./card-answer";
 import {
   boardItems,
   boardRows,
@@ -40,22 +40,22 @@ import { FONT_SIZE } from "./type-scale";
 const COLLAPSED_WIDTH = 40;
 
 interface BoardProps {
-  cards: readonly FleetCard[];
+  cards: readonly RosterCard[];
   order: readonly ColumnId[];
   collapsed: readonly string[];
   theme: PluginTheme;
   compact: boolean;
   /** Drawn as the first card of a wide board; empty draws no card. */
   suggestions: readonly Suggestion[];
-  /** Sends a suggestion's prompt, a card's action or a held card's answer to the first mate. */
-  toMate: MateAsk;
-  /** Takes a suggestion off the first mate's list without sending it. */
+  /** Sends a suggestion's prompt, a card's action or a held card's answer to the chief of staff. */
+  toChief: ChiefAsk;
+  /** Takes a suggestion off the chief of staff's list without sending it. */
   onRemoveSuggestion: (suggestion: Suggestion) => Promise<void>;
   /** The home's watch scripts: a card after the columns, or the list's last section; empty draws neither. */
   watches: readonly WatchSummary[];
   /** Opens a home file in the Files view: the tab on a phone, the right-hand pane on a wide layout. */
   onOpenFile: (path: string) => void;
-  /** Shows one crewmate's card and transcript in place of the board. */
+  /** Shows one worker's card and transcript in place of the board. */
   onWatch: (agentId: string) => void;
   onToggleColumn: (id: ColumnId) => void;
   /** Saves a new whole column order, hidden columns included. */
@@ -171,18 +171,18 @@ export function Board(props: BoardProps) {
     );
   }
 
-  function renderCards(entries: readonly FleetCard[]) {
+  function renderCards(entries: readonly RosterCard[]) {
     return entries.map((card) => {
       const agentId = card.agent?.id ?? null;
       return (
-        <CrewCard
+        <WorkerCard
           key={card.key}
           card={card}
           theme={theme}
           compact={compact}
           opener={agentId === null ? null : { icon: "Eye", label: "Watch", onPress: () => props.onWatch(agentId) }}
           onChanged={props.onChanged}
-          toMate={props.toMate}
+          toChief={props.toChief}
         />
       );
     });
@@ -202,7 +202,7 @@ export function Board(props: BoardProps) {
 
   const withSuggestions = !compact && suggestions.length > 0;
   const withWatches = watches.length > 0;
-  const nobody = <Text style={styles.nobody}>No crew on the board.</Text>;
+  const nobody = <Text style={styles.nobody}>No team on the board.</Text>;
   if (shown.length === 0 && !withSuggestions && !withWatches) return nobody;
 
   if (compact) {
@@ -250,8 +250,8 @@ export function Board(props: BoardProps) {
                     <SuggestionList
                       suggestions={suggestions}
                       theme={theme}
-                      disabled={props.toMate.sending}
-                      onPick={(prompt) => props.toMate.send(prompt)}
+                      disabled={props.toChief.sending}
+                      onPick={(prompt) => props.toChief.send(prompt)}
                       onRemove={props.onRemoveSuggestion}
                     />
                   </ScrollView>

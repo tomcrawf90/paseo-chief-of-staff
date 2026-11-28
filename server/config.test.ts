@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { defaultHome, migrateLegacyFiles, readFirstmateConfig, resolveHome, updateFirstmateConfig } from "./config";
+import { defaultHome, migrateLegacyFiles, readChiefOfStaffConfig, resolveHome, updateChiefOfStaffConfig } from "./config";
 import { legacyPluginDir, pluginDir } from "./data-dir";
-import { FirstmateConfigSchema, writeConfig } from "../shared/fleet";
+import { ChiefOfStaffConfigSchema, writeConfig } from "../shared/roster";
 
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
@@ -17,7 +17,7 @@ let paseoHome = "";
 const previousHome = process.env.PASEO_HOME;
 
 beforeEach(async () => {
-  paseoHome = await mkdtemp(join(tmpdir(), "firstmate-config-"));
+  paseoHome = await mkdtemp(join(tmpdir(), "chief-of-staff-config-"));
   process.env.PASEO_HOME = paseoHome;
 });
 
@@ -29,44 +29,44 @@ afterEach(async () => {
 
 describe("the config.write contract", () => {
   it("carries only the fields a save names, so the rest keep their saved values", async () => {
-    expect(writeConfig.input.parse({ crewProvider: "codex/gpt-5.5" })).toEqual({ crewProvider: "codex/gpt-5.5" });
+    expect(writeConfig.input.parse({ workerProvider: "codex/gpt-5.5" })).toEqual({ workerProvider: "codex/gpt-5.5" });
     // Every field of the config can be written, and nothing else.
-    expect(Object.keys(writeConfig.input.shape).sort()).toEqual(Object.keys(FirstmateConfigSchema.shape).sort());
+    expect(Object.keys(writeConfig.input.shape).sort()).toEqual(Object.keys(ChiefOfStaffConfigSchema.shape).sort());
 
-    await updateFirstmateConfig({ mateAgentId: "mate-1", disabledWatches: ["pr-watch"] });
-    const saved = await updateFirstmateConfig(writeConfig.input.parse({ crewProvider: "codex/gpt-5.5" }));
-    expect(saved).toMatchObject({ mateAgentId: "mate-1", disabledWatches: ["pr-watch"], crewProvider: "codex/gpt-5.5" });
+    await updateChiefOfStaffConfig({ chiefAgentId: "chief-1", disabledWatches: ["pr-watch"] });
+    const saved = await updateChiefOfStaffConfig(writeConfig.input.parse({ workerProvider: "codex/gpt-5.5" }));
+    expect(saved).toMatchObject({ chiefAgentId: "chief-1", disabledWatches: ["pr-watch"], workerProvider: "codex/gpt-5.5" });
   });
 });
 
-describe("updateFirstmateConfig", () => {
+describe("updateChiefOfStaffConfig", () => {
   it("keeps every field when updates overlap, and leaves no temporary file behind", async () => {
-    // A launch recording its first mate while a settings save lands.
+    // A launch recording its chief of staff while a settings save lands.
     await Promise.all([
-      updateFirstmateConfig({ mateAgentId: "mate" }),
-      updateFirstmateConfig({ mateProvider: "claude/claude-sonnet-5" }),
-      updateFirstmateConfig({ mateModeId: "plan" }),
+      updateChiefOfStaffConfig({ chiefAgentId: "chief" }),
+      updateChiefOfStaffConfig({ chiefProvider: "claude/claude-sonnet-5" }),
+      updateChiefOfStaffConfig({ chiefModeId: "plan" }),
     ]);
-    expect(await readFirstmateConfig()).toMatchObject({
-      mateAgentId: "mate",
-      mateProvider: "claude/claude-sonnet-5",
-      mateModeId: "plan",
+    expect(await readChiefOfStaffConfig()).toMatchObject({
+      chiefAgentId: "chief",
+      chiefProvider: "claude/claude-sonnet-5",
+      chiefModeId: "plan",
     });
     expect(await readdir(pluginDir())).toEqual(["config.json"]);
   });
 
   it("still applies an update queued behind one that failed", async () => {
-    await updateFirstmateConfig({ mateAgentId: "mate" });
+    await updateChiefOfStaffConfig({ chiefAgentId: "chief" });
     const results = await Promise.allSettled([
-      updateFirstmateConfig({ home: "/somewhere/else" }),
-      updateFirstmateConfig({ mateProvider: "codex/gpt-5" }),
+      updateChiefOfStaffConfig({ home: "/somewhere/else" }),
+      updateChiefOfStaffConfig({ chiefProvider: "codex/gpt-5" }),
     ]);
     expect(results.map((result) => result.status)).toEqual(["rejected", "fulfilled"]);
-    expect(await readFirstmateConfig()).toMatchObject({ mateAgentId: "mate", mateProvider: "codex/gpt-5" });
+    expect(await readChiefOfStaffConfig()).toMatchObject({ chiefAgentId: "chief", chiefProvider: "codex/gpt-5" });
   });
 });
 
-describe("the first mate's home", () => {
+describe("the chief of staff's home", () => {
   async function legacyConfig(config: Record<string, string>): Promise<void> {
     await mkdir(legacyPluginDir(), { recursive: true });
     await writeFile(join(legacyPluginDir(), "config.json"), JSON.stringify(config), "utf8");
@@ -97,36 +97,36 @@ describe("the first mate's home", () => {
 
   it("defaults to plugin-data when there is nothing to migrate", () => {
     migrateLegacyFiles();
-    expect(defaultHome()).toBe(join(paseoHome, "plugin-data", "firstmate", "home"));
+    expect(defaultHome()).toBe(join(paseoHome, "plugin-data", "chief-of-staff", "home"));
   });
 
-  it("moves the config and a home nobody is aboard", async () => {
-    await legacyConfig({ mateProvider: "claude/claude-sonnet-5" });
+  it("moves the config and a home no chief of staff is running in", async () => {
+    await legacyConfig({ chiefProvider: "claude/claude-sonnet-5" });
     await legacyHome("data/backlog.md");
 
     migrateLegacyFiles();
 
-    expect(await readFirstmateConfig()).toMatchObject({ mateProvider: "claude/claude-sonnet-5" });
-    expect(resolveHome(await readFirstmateConfig())).toBe(join(pluginDir(), "home"));
+    expect(await readChiefOfStaffConfig()).toMatchObject({ chiefProvider: "claude/claude-sonnet-5" });
+    expect(resolveHome(await readChiefOfStaffConfig())).toBe(join(pluginDir(), "home"));
     expect(await readFile(join(pluginDir(), "home", "data", "backlog.md"), "utf8")).toBe("x");
     expect(await readdir(legacyPluginDir())).toEqual([]);
   });
 
-  it("leaves the home where it is while a first mate is aboard in it, and keeps using it", async () => {
-    await legacyConfig({ mateAgentId: "mate" });
+  it("leaves the home where it is while a chief of staff is running in it, and keeps using it", async () => {
+    await legacyConfig({ chiefAgentId: "chief" });
     const home = await legacyHome();
 
     migrateLegacyFiles();
 
-    expect(await readFirstmateConfig()).toMatchObject({ mateAgentId: "mate" });
-    expect(resolveHome(await readFirstmateConfig())).toBe(home);
+    expect(await readChiefOfStaffConfig()).toMatchObject({ chiefAgentId: "chief" });
+    expect(resolveHome(await readChiefOfStaffConfig())).toBe(home);
     expect(await readFile(join(home, "AGENTS.md"), "utf8")).toBe("charter");
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("a first mate is aboard"));
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("a chief of staff is running in it"));
 
     // Released: the next start carries it over.
-    await updateFirstmateConfig({ mateAgentId: "" });
+    await updateChiefOfStaffConfig({ chiefAgentId: "" });
     migrateLegacyFiles();
-    expect(resolveHome(await readFirstmateConfig())).toBe(join(pluginDir(), "home"));
+    expect(resolveHome(await readChiefOfStaffConfig())).toBe(join(pluginDir(), "home"));
     expect(await readFile(join(pluginDir(), "home", "AGENTS.md"), "utf8")).toBe("charter");
   });
 
@@ -141,30 +141,30 @@ describe("the first mate's home", () => {
   });
 
   it("leaves a configured home alone, and still moves the old default one out", async () => {
-    await legacyConfig({ home: "/Users/captain/firstmate", mateAgentId: "mate" });
+    await legacyConfig({ home: "/Users/principal/chief-of-staff", chiefAgentId: "chief" });
     await legacyHome();
 
     migrateLegacyFiles();
 
-    expect(resolveHome(await readFirstmateConfig())).toBe("/Users/captain/firstmate");
+    expect(resolveHome(await readChiefOfStaffConfig())).toBe("/Users/principal/chief-of-staff");
     expect(await readFile(join(pluginDir(), "home", "AGENTS.md"), "utf8")).toBe("charter");
   });
 
-  it("leaves a home the settings name by its legacy path where it is, first mate and all", async () => {
+  it("leaves a home the settings name by its legacy path where it is, chief of staff and all", async () => {
     const home = join(legacyPluginDir(), "home");
-    await legacyConfig({ home, mateAgentId: "mate" });
+    await legacyConfig({ home, chiefAgentId: "chief" });
     await legacyHome();
 
     migrateLegacyFiles();
 
-    expect(resolveHome(await readFirstmateConfig())).toBe(home);
+    expect(resolveHome(await readChiefOfStaffConfig())).toBe(home);
     expect(await readFile(join(home, "AGENTS.md"), "utf8")).toBe("charter");
     expect(fs.existsSync(join(pluginDir(), "home"))).toBe(false);
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("the settings name it"));
   });
 
   it("keeps using a home whose move failed where it is, and moves it on the next start", async () => {
-    await legacyConfig({ mateProvider: "claude/claude-sonnet-5" });
+    await legacyConfig({ chiefProvider: "claude/claude-sonnet-5" });
     const home = await legacyHome();
     vi.mocked(fs.renameSync).mockImplementationOnce(() => {
       throw Object.assign(new Error("permission denied"), { code: "EACCES" });
@@ -172,11 +172,11 @@ describe("the first mate's home", () => {
 
     migrateLegacyFiles();
 
-    expect(await readFirstmateConfig()).toMatchObject({ mateProvider: "claude/claude-sonnet-5" });
-    expect(resolveHome(await readFirstmateConfig())).toBe(home);
+    expect(await readChiefOfStaffConfig()).toMatchObject({ chiefProvider: "claude/claude-sonnet-5" });
+    expect(resolveHome(await readChiefOfStaffConfig())).toBe(home);
 
     migrateLegacyFiles();
-    expect(resolveHome(await readFirstmateConfig())).toBe(join(pluginDir(), "home"));
+    expect(resolveHome(await readChiefOfStaffConfig())).toBe(join(pluginDir(), "home"));
     expect(await readFile(join(pluginDir(), "home", "AGENTS.md"), "utf8")).toBe("charter");
   });
 

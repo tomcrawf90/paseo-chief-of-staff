@@ -7,7 +7,7 @@
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 
-import { COLUMN_IDS } from "./fleet";
+import { COLUMN_IDS } from "./roster";
 
 export const POLL_SECONDS = [3, 5, 10, 30] as const;
 
@@ -16,7 +16,7 @@ export const displaySettings = defineSettings({
   scope: "host",
   version: 1,
   schema: z.object({
-    /** Board columns, in the order the captain arranged them. Unknown ids are dropped when read. */
+    /** Board columns, in the order the principal arranged them. Unknown ids are dropped when read. */
     columnOrder: z.array(z.string()).default([...COLUMN_IDS]),
     /** Columns folded down to a narrow strip. */
     collapsedColumns: z.array(z.string()).default([]),

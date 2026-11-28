@@ -1,3 +1,3 @@
 # Learnings
 
-Facts about the fleet worth keeping across sessions. Curated by the first mate.
+Facts about the projects and the team worth keeping across sessions. Curated by the chief of staff.

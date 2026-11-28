@@ -37,7 +37,7 @@ export function useModelOptions(): { options: PickerOption[]; loading: boolean }
     }
     load()
       .catch((caught: unknown) => {
-        console.warn("[firstmate] could not list models", caught);
+        console.warn("[chief-of-staff] could not list models", caught);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -78,7 +78,7 @@ export function useModeOptions(selection: string): { label: string; value: strin
         setModes((result.modes ?? []).map((mode) => ({ label: mode.label, value: mode.id })));
       })
       .catch((caught: unknown) => {
-        console.warn(`[firstmate] could not list the modes of ${provider}`, caught);
+        console.warn(`[chief-of-staff] could not list the modes of ${provider}`, caught);
         if (!cancelled) setModes([]);
       });
     return () => {

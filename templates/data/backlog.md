@@ -1,6 +1,6 @@
 # Backlog
 
-Work items only, one line each. The first mate keeps this file; the FirstMate board reads it.
+Work items only, one line each. The chief of staff keeps this file; the Chief of Staff board reads it.
 
 ## In flight
 

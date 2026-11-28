@@ -43,7 +43,7 @@ export function sendSessionRequest(
   if (send === undefined) {
     return Promise.reject(new Error("This process has no channel to the daemon; it is not running as a Paseo plugin."));
   }
-  const requestId = `firstmate-${randomUUID()}`;
+  const requestId = `chief-of-staff-${randomUUID()}`;
 
   return new Promise((resolve, reject) => {
     function finish(): void {

@@ -1,18 +1,18 @@
 /**
- * The first mate's home: the directory it runs in, and the only place it
- * writes. FirstMate called this the distro — a charter and a set of records
- * that turn a general-purpose agent into a first mate — and it is the same
+ * The chief of staff's home: the directory it runs in, and the only place it
+ * writes. Chief of Staff called this the distro — a charter and a set of records
+ * that turn a general-purpose agent into a chief of staff — and it is the same
  * here, minus the scripts.
  *
  *     <home>/AGENTS.md           the charter, rendered from data/charter.md on every launch
- *     <home>/data/charter.md     the charter's source; follows the plugin until the captain edits it
- *     <home>/data/captain.md     standing orders; the captain's, never overwritten
+ *     <home>/data/charter.md     the charter's source; follows the plugin until the principal edits it
+ *     <home>/data/principal.md     standing orders; the principal's, never overwritten
  *     <home>/data/projects.md    the project registry
  *     <home>/data/backlog.md     every work item; the board reads it
- *     <home>/data/suggestions.md what the captain might do next; the board's buttons
- *     <home>/data/suggestions-dismissed.md  what the captain took off the board; written by the plugin
+ *     <home>/data/suggestions.md what the principal might do next; the board's buttons
+ *     <home>/data/suggestions-dismissed.md  what the principal took off the board; written by the plugin
  *     <home>/data/learnings.md
- *     <home>/data/opening.md     a new first mate's first message; the captain's, never overwritten
+ *     <home>/data/opening.md     a new chief of staff's first message; the principal's, never overwritten
  *     <home>/watches/            scripts the plugin runs on a schedule (watch-files.ts, watches.ts)
  *     <home>/projects/           clones for projects with no local checkout
  *     <home>/icon.svg            the icon Paseo's sidebar shows for the home
@@ -20,13 +20,13 @@
  * Every file starts as its namesake in the plugin's `templates/` folder, which
  * is laid out the same way (`templates.ts`). Everything but the charter is
  * written only when missing, so a relaunch never loses a record the first
- * mate has been keeping.
+ * chief has been keeping.
  *
- * The icon is Lucide's ship — the plugin's own sidebar icon, ISC-licensed — in
+ * The icon is Lucide's briefcase — the plugin's own sidebar icon, ISC-licensed — in
  * white on a blue rounded square. It is a file, not something the plugin sets:
  * Paseo looks for an icon in every project's folder on its own (`favicon.svg`,
  * `icon.svg`, `icon.png` and more, square and 32 KB at most; an SVG counts as
- * square) and shows it unless the captain uploaded one in the project's
+ * square) and shows it unless the principal uploaded one in the project's
  * settings.
  *
  * There is no `CLAUDE.md`. Claude Code and Codex both read `AGENTS.md` from
@@ -37,7 +37,7 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { BacklogItem, FirstmateConfig, Project, Suggestion } from "../shared/fleet";
+import type { BacklogItem, ChiefOfStaffConfig, Project, Suggestion } from "../shared/roster";
 import { parseBacklog } from "./backlog";
 import { renderCharter } from "./charter";
 import { syncCharter } from "./charter-file";
@@ -46,9 +46,9 @@ import { parseDismissed, parseSuggestions, withDismissal, withoutSuggestion } fr
 import { TEMPLATES, readTemplate, withoutNotes, type TemplatePath } from "./templates";
 import { seedWatches } from "./watch-files";
 
-/** The home's records: written from their templates when missing, and the captain's or the first mate's after. */
+/** The home's records: written from their templates when missing, and the principal's or the chief of staff's after. */
 const RECORDS: readonly TemplatePath[] = [
-  TEMPLATES.captain,
+  TEMPLATES.principal,
   TEMPLATES.projects,
   TEMPLATES.learnings,
   TEMPLATES.backlog,
@@ -81,13 +81,13 @@ async function writeIfMissing(path: string, content: string): Promise<void> {
  * (`charter-file.ts`) and the built-in watches with theirs (`watch-files.ts`), and renders `AGENTS.md`
  * from the charter with the current config.
  */
-export async function prepareHome(home: string, config: FirstmateConfig): Promise<void> {
+export async function prepareHome(home: string, config: ChiefOfStaffConfig): Promise<void> {
   await mkdir(join(home, "data"), { recursive: true });
   await mkdir(join(home, "projects"), { recursive: true });
   const charter = await syncCharter(home);
   await writeFile(
     join(home, TEMPLATES.agents),
-    await renderCharter({ home, crewProvider: config.crewProvider, crewModeId: config.crewModeId }, charter.template),
+    await renderCharter({ home, workerProvider: config.workerProvider, workerModeId: config.workerModeId }, charter.template),
     "utf8",
   );
   for (const record of RECORDS) await writeIfMissing(join(home, record), await readTemplate(record));
@@ -109,8 +109,8 @@ async function readOptional(path: string): Promise<string | null> {
 }
 
 /**
- * A new first mate's first message: `data/opening.md` without its HTML comments, which are notes to the
- * captain. A missing or empty file gives the template's wording, so a first mate is never started with
+ * A new chief of staff's first message: `data/opening.md` without its HTML comments, which are notes to the
+ * principal. A missing or empty file gives the template's wording, so a chief of staff is never started with
  * nothing to act on.
  */
 export async function readOpening(home: string): Promise<string> {
@@ -123,7 +123,7 @@ export async function readBacklog(home: string): Promise<BacklogItem[]> {
   return markdown === null ? [] : parseBacklog(markdown);
 }
 
-/** The board's suggestions: `data/suggestions.md`, without any the captain has dismissed. */
+/** The board's suggestions: `data/suggestions.md`, without any the principal has dismissed. */
 export async function readSuggestions(home: string): Promise<Suggestion[]> {
   const markdown = await readOptional(join(home, TEMPLATES.suggestions));
   return markdown === null ? [] : parseSuggestions(markdown, await readDismissed(home));
@@ -135,7 +135,7 @@ async function readDismissed(home: string): Promise<Set<string>> {
   return markdown === null ? new Set() : parseDismissed(markdown);
 }
 
-/** How many times a removal starts over when the first mate rewrites the file under it. */
+/** How many times a removal starts over when the chief of staff rewrites the file under it. */
 export const REMOVE_ATTEMPTS = 3;
 
 /**
@@ -169,15 +169,15 @@ export async function recordDismissal(home: string, target: Suggestion, at: Date
 }
 
 /**
- * The captain's trash on a suggestion card. The suggestion is recorded as dismissed first
+ * The principal's trash on a suggestion card. The suggestion is recorded as dismissed first
  * (`recordDismissal`), so the board hides it from now on whatever happens to the file, and then taken
  * out of `data/suggestions.md`, leaving every other byte as it was; the answer is the suggestions the
- * board now shows. One the file no longer has — the first mate rewrote it since the board looked — is
+ * board now shows. One the file no longer has — the chief of staff rewrote it since the board looked — is
  * still recorded, but nothing is written to the file.
  *
  * The write is confined to the home, staged in a temporary file and renamed into place, and refused
  * if the file no longer reads as it did (`replaceTextIfUnchanged`), checked again just before the
- * rename. A refusal is the first mate rewriting its list at the same moment, and the removal starts
+ * rename. A refusal is the chief of staff rewriting its list at the same moment, and the removal starts
  * over from what it wrote. A write of its that lands between that last check and the rename is still
  * lost; see `stageAndReplace`.
  */
@@ -206,7 +206,7 @@ export async function removeSuggestion(
     } catch (error) {
       if (!(error instanceof FileChangedError)) throw error;
       if (attempt >= REMOVE_ATTEMPTS) {
-        throw new Error("The first mate kept rewriting its suggestions while this one was being removed. Try again.");
+        throw new Error("The chief of staff kept rewriting its suggestions while this one was being removed. Try again.");
       }
     }
   }

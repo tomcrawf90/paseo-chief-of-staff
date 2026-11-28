@@ -1,16 +1,16 @@
 /**
- * One card on the board: a crewmate, a backlog item, or both.
+ * One card on the board: a worker, a backlog item, or both.
  *
  * Pressing the card opens its actions. The first one is the caller's: the
- * board watches the crewmate without leaving FirstMate, a panel beside a
+ * board watches the worker without leaving Chief of Staff, a panel beside a
  * workspace opens it in Paseo. Steering, interrupting and ending go to the
- * crewmate directly; relaunching goes through the first mate, because it
- * owns the brief the new crewmate starts from. Ending archives the agent and
+ * worker directly; relaunching goes through the chief of staff, because it
+ * owns the brief the new worker starts from. Ending archives the agent and
  * leaves its workspace and worktree exactly as they are.
  *
- * What the first mate wrote as the item's `(actions: …)` is a row of buttons
- * under the captain's call, shown whether the card is open or not, and a held
- * card has an Answer box at its foot: both send to the first mate through the
+ * What the chief of staff wrote as the item's `(actions: …)` is a row of buttons
+ * under the principal's call, shown whether the card is open or not, and a held
+ * card has an Answer box at its foot: both send to the chief of staff through the
  * board's sender (`./card-answer`), as a suggestion does.
  */
 import type { PluginTheme } from "@getpaseo/plugin";
@@ -19,13 +19,13 @@ import { Icon, TextInput, useToast } from "@getpaseo/plugin/client/react-native"
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
 
-import { exitCrew, interruptCrew, relaunchCrew, steerCrew, type ColumnId, type FleetCard } from "../shared/fleet";
-import { answerKey, answers as answerDrafts, cardActions, isHeld, submitAnswer, type MateAsk } from "./card-answer";
+import { exitWorker, interruptWorker, relaunchWorker, steerWorker, type ColumnId, type RosterCard } from "../shared/roster";
+import { answerKey, answers as answerDrafts, cardActions, isHeld, submitAnswer, type ChiefAsk } from "./card-answer";
 import { agentStatusLabel, agentStatusTone, columnTone, modelLabel, opensAsLeft, relativeTime } from "./format";
 import { Chip, IconButton, errorText } from "./ui";
 import { FONT_SIZE, lineHeightFor } from "./type-scale";
 
-/** The card's first action, which opens the crewmate somewhere. */
+/** The card's first action, which opens the worker somewhere. */
 export interface CardOpener {
   icon: string;
   label: string;
@@ -38,12 +38,12 @@ type Draft = { kind: "steer" | "relaunch"; text: string } | { kind: "end" } | nu
  * Whether each card is open, what is half-typed in it, and the column it was
  * in, by card key.
  *
- * A card changes column exactly when the captain is most likely to act on it
- * — its crewmate just stopped — and a card in another column is a different
+ * A card changes column exactly when the principal is most likely to act on it
+ * — its worker just stopped — and a card in another column is a different
  * element to React, so it remounts. Kept here, a draft survives the move, and
  * the surface unmounting too. An open card with nothing in progress does not:
  * it goes back to rest in its new column (`opensAsLeft`), or every card the
- * captain had looked into would arrive in Done still showing its actions.
+ * principal had looked into would arrive in Done still showing its actions.
  */
 const cardMemory = new Map<string, { expanded: boolean; draft: Draft; column: ColumnId }>();
 
@@ -81,30 +81,30 @@ const STATE_WORDS: Record<string, string> = {
   resolved: "Resolved",
 };
 
-export function CrewCard({
+export function WorkerCard({
   card,
   theme,
   compact,
   opener,
   onChanged,
-  toMate,
+  toChief,
   startExpanded = false,
 }: {
-  card: FleetCard;
+  card: RosterCard;
   theme: PluginTheme;
   compact: boolean;
-  /** Null where the crewmate is already in view, or there is nowhere to open it. */
+  /** Null where the worker is already in view, or there is nowhere to open it. */
   opener: CardOpener | null;
   /** Called after an action lands, so the board refreshes without waiting for its poll. */
   onChanged: () => void;
-  /** Sends a card action or an answer to the first mate; null draws neither. */
-  toMate: MateAsk | null;
+  /** Sends a card action or an answer to the chief of staff; null draws neither. */
+  toChief: ChiefAsk | null;
   startExpanded?: boolean;
 }) {
-  const steer = useRpc(steerCrew);
-  const interrupt = useRpc(interruptCrew);
-  const exit = useRpc(exitCrew);
-  const relaunch = useRpc(relaunchCrew);
+  const steer = useRpc(steerWorker);
+  const interrupt = useRpc(interruptWorker);
+  const exit = useRpc(exitWorker);
+  const relaunch = useRpc(relaunchWorker);
   const toast = useToast();
 
   const { expanded, setExpanded, draft, setDraft } = useCardMemory(card.key, startExpanded, card.column);
@@ -190,13 +190,13 @@ export function CrewCard({
     const text = draft.text.trim();
     if (text === "") return;
     if (draft.kind === "steer") run("Sent to the worker.", () => steer({ agentId: agent.id, text }));
-    else run("Asked the first mate to relaunch it.", () => relaunch({ agentId: agent.id, note: text }));
+    else run("Asked the chief of staff to relaunch it.", () => relaunch({ agentId: agent.id, note: text }));
   }
 
   const backlog = card.backlog;
-  const actions = toMate === null ? [] : cardActions(card);
-  const answers = toMate !== null && isHeld(card);
-  const sending = toMate?.sending ?? false;
+  const actions = toChief === null ? [] : cardActions(card);
+  const answers = toChief !== null && isHeld(card);
+  const sending = toChief?.sending ?? false;
   const facts = [
     card.project,
     card.kind,
@@ -227,7 +227,7 @@ export function CrewCard({
         )}
         {backlog?.hold === null || backlog?.hold === undefined ? null : (
           <Text style={styles.report}>
-            <Text style={styles.reportState}>Captain's call: </Text>
+            <Text style={styles.reportState}>Your call: </Text>
             {backlog.hold}
           </Text>
         )}
@@ -241,7 +241,7 @@ export function CrewCard({
                 showLabel
                 theme={theme}
                 disabled={sending}
-                onPress={() => toMate?.send(action.prompt)}
+                onPress={() => toChief?.send(action.prompt)}
               />
             ))}
           </View>
@@ -333,7 +333,7 @@ export function CrewCard({
                 onChangeText={(text) => setDraft({ kind: draft.kind, text })}
                 placeholder={
                   draft.kind === "steer"
-                    ? "Tell the worker… (the first mate hears about it)"
+                    ? "Tell the worker… (the chief of staff hears about it)"
                     : "What the new worker should know — progress so far, what to avoid"
                 }
                 placeholderTextColor={theme.colors.foregroundMuted}
@@ -360,7 +360,7 @@ export function CrewCard({
         {expanded && agent === null ? (
           <View style={styles.actions}>
             <Icon name="Info" size={12} color={theme.colors.foregroundMuted} />
-            <Text style={styles.meta}>Ask the first mate to act on backlog items.</Text>
+            <Text style={styles.meta}>Ask the chief of staff to act on backlog items.</Text>
           </View>
         ) : null}
       </Pressable>
@@ -371,7 +371,7 @@ export function CrewCard({
             value={answer}
             onChangeText={(text) => answerDrafts.set(answerSlot, text)}
             editable={!sending}
-            placeholder="Answer the first mate…"
+            placeholder="Answer the chief of staff…"
             placeholderTextColor={theme.colors.foregroundMuted}
             accessibilityLabel={`Answer for ${card.title}`}
             multiline
@@ -385,7 +385,7 @@ export function CrewCard({
             theme={theme}
             disabled={sending || answer.trim() === ""}
             onPress={() => {
-              if (toMate !== null) submitAnswer(card, toMate);
+              if (toChief !== null) submitAnswer(card, toChief);
             }}
           />
         </View>

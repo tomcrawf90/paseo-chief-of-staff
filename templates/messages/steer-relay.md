@@ -1,11 +1,11 @@
-<!-- Sent to the first mate when a turn the captain started from the board (Steer) ends. {{title}} is the crewmate's title, or its id; {{captain}} is what the captain said; {{response}} is the crewmate's answer, from steer-relay-clipped.md when it is long and steer-relay-no-answer.md when there is none. -->
+<!-- Sent to the chief of staff when a turn the principal started from the board (Steer) ends. {{title}} is the worker's title, or its id; {{principal}} is what the principal said; {{response}} is the worker's answer, from steer-relay-clipped.md when it is long and steer-relay-no-answer.md when there is none. -->
 
-<firstmate-board>
-The captain spoke to crewmate {{agentId}} ({{title}}) directly from the FirstMate board. Their words are authoritative: reconcile the brief and the backlog with them.
-<captain-message>
-{{captain}}
-</captain-message>
+<chief-of-staff-board>
+The principal spoke to worker {{agentId}} ({{title}}) directly from the Chief of Staff board. Their words are authoritative: reconcile the brief and the backlog with them.
+<principal-message>
+{{principal}}
+</principal-message>
 <agent-response>
 {{response}}
 </agent-response>
-</firstmate-board>
+</chief-of-staff-board>

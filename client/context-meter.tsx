@@ -1,5 +1,5 @@
 /**
- * How full the first mate's context window is, drawn beside the quick-action
+ * How full the chief of staff's context window is, drawn beside the quick-action
  * buttons the way Paseo's composer draws its own: a ring filling clockwise
  * from the top, coloured at the same thresholds, with the share and the
  * token counts in a tooltip.

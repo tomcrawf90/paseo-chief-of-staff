@@ -21,7 +21,7 @@ export interface DraftStore {
 }
 
 /** A registered symbol, so each evaluation of the bundle names the same slot. */
-const SLOT = Symbol.for("paseo.firstmate.drafts");
+const SLOT = Symbol.for("paseo.chief-of-staff.drafts");
 
 /** The drafts kept on `root`; every store built on the same root shares them. */
 export function createDraftStore(root: object): DraftStore {
@@ -31,7 +31,7 @@ export function createDraftStore(root: object): DraftStore {
     Reflect.set(root, SLOT, drafts);
   }
   const store = drafts;
-  const listenerSlot = Symbol.for("paseo.firstmate.draft-listeners");
+  const listenerSlot = Symbol.for("paseo.chief-of-staff.draft-listeners");
   let listeners = Reflect.get(root, listenerSlot) as Set<() => void> | undefined;
   if (!listeners) {
     listeners = new Set<() => void>();

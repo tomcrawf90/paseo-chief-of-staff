@@ -9,7 +9,7 @@ import { HOME_NAME, nameHome } from "./home-name";
 let home = "";
 
 beforeEach(async () => {
-  home = await mkdtemp(join(tmpdir(), "firstmate-home-name-"));
+  home = await mkdtemp(join(tmpdir(), "chief-of-staff-home-name-"));
 });
 
 afterEach(async () => {
@@ -41,17 +41,17 @@ function fakeWorkspace(descriptor: { title?: string | null; projectCustomName?: 
 }
 
 describe("nameHome", () => {
-  it("calls the home's workspace and project FirstMate", async () => {
+  it("calls the home's workspace and project Chief of Staff", async () => {
     const { paseo, titles, renames, rename } = fakeWorkspace({ title: null, projectCustomName: null, projectRootPath: home });
     await nameHome(paseo, "wks_home", home, rename);
     expect(titles).toEqual([HOME_NAME]);
     expect(renames).toEqual([["prj_home", HOME_NAME]]);
   });
 
-  it("keeps a name the captain gave either", async () => {
+  it("keeps a name the principal gave either", async () => {
     const { paseo, titles, renames, rename } = fakeWorkspace({
       title: "Bridge",
-      projectCustomName: "Ship",
+      projectCustomName: "Mine",
       projectRootPath: home,
     });
     await nameHome(paseo, "wks_home", home, rename);

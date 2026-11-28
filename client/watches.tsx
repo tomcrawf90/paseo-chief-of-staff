@@ -5,7 +5,7 @@
  *
  * A watch's name opens its script in the Files view, which is where it is edited.
  *
- * Drawn as a card after the columns on a wide board, and at the foot of the Crew tab on a phone.
+ * Drawn as a card after the columns on a wide board, and at the foot of the Team tab on a phone.
  */
 import type { PluginTheme } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
@@ -13,7 +13,7 @@ import { Icon, useToast } from "@getpaseo/plugin/client/react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
-import { toggleWatch, watchPath, type WatchSummary } from "../shared/fleet";
+import { toggleWatch, watchPath, type WatchSummary } from "../shared/roster";
 import { errorText, watchStatusText, watchTone } from "./format";
 import { MONOSPACE } from "./ui";
 import { FONT_SIZE, lineHeightFor } from "./type-scale";
@@ -141,7 +141,7 @@ export function WatchList({
             )}
             {watch.outdated ? (
               <Text style={styles.note}>
-                Edited here; FirstMate's own version has changed since. Delete the file to take the new one.
+                Edited here; Chief of Staff's own version has changed since. Delete the file to take the new one.
               </Text>
             ) : null}
             {watch.lastOutput === null ? null : (

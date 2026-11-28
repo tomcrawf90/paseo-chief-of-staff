@@ -1,9 +1,9 @@
 /**
- * What a crewmate is waiting on, in the Watch view, answered in the panel.
+ * What a worker is waiting on, in the Watch view, answered in the panel.
  *
- * An agent that asks the captain something — Claude's AskUserQuestion — or
+ * An agent that asks the principal something — Claude's AskUserQuestion — or
  * wants a permission is stopped on a pending permission request, and until
- * this existed the panel said only that it was waiting, so the captain had to
+ * this existed the panel said only that it was waiting, so the principal had to
  * open the agent to see what for. A question is drawn as a form, the way the
  * agent's own tab draws it (`questions.ts` holds the rules, ported from
  * Paseo); anything else — a tool to run, a plan to approve — as a card with
@@ -205,7 +205,7 @@ function QuestionCard({ request, theme, compact, onRespond, questions }: CardPro
     <View style={styles.card}>
       <View style={styles.heading}>
         <Icon name="MessageSquare" size={13} color={theme.colors.accent} />
-        <Text style={styles.headingText}>The first mate is asking you</Text>
+        <Text style={styles.headingText}>The chief of staff is asking you</Text>
       </View>
 
       {questions.length > 1 ? (
@@ -344,7 +344,7 @@ function RequestCard({ request, theme, compact, onRespond, onOpenLink }: CardPro
             key: "deny",
             label: "Deny",
             tone: "danger" as Tone,
-            response: { behavior: "deny", message: "Denied by the captain from the FirstMate panel." } as PermissionResponse,
+            response: { behavior: "deny", message: "Denied from the Chief of Staff board." } as PermissionResponse,
           },
         ];
 
@@ -353,7 +353,7 @@ function RequestCard({ request, theme, compact, onRespond, onOpenLink }: CardPro
       <View style={styles.heading}>
         <Icon name="AlertTriangle" size={13} color={theme.colors.accent} />
         <Text style={styles.headingText}>
-          {request.kind === "plan" ? "The first mate has a plan for you to approve" : "The first mate is asking permission"}
+          {request.kind === "plan" ? "The chief of staff has a plan for you to approve" : "The chief of staff is asking permission"}
         </Text>
       </View>
       <Text style={styles.question}>{request.title ?? request.name}</Text>

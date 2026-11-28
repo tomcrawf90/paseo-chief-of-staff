@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { activityRows, clipLines } from "./activity-rows";
-import { answerKey, answerText, cardActions, isHeld, submitAnswer, type MateAsk } from "./card-answer";
+import { answerKey, answerText, cardActions, isHeld, submitAnswer, type ChiefAsk } from "./card-answer";
 import { createDraftStore } from "./draft";
 import { inlineTokens } from "./file-links";
 import { isAtEnd } from "./follow-end";
-import { createSendGate } from "./mate-send";
+import { createSendGate } from "./chief-send";
 import { chevronLabel, isCut, showsChevron } from "./suggestion-fold";
 import { createRemovalGate, suggestionRemovals } from "./suggestion-removals";
 import { isDirty, markSaved, type OpenFile } from "./open-file";
@@ -25,8 +25,8 @@ import {
   watchStatusText,
   watchTone,
 } from "./format";
-import { watchPath, type AgentSummary, type BacklogItem, type FleetCard, type WatchSummary } from "../shared/fleet";
-import { activeCrewCount } from "./screen";
+import { watchPath, type AgentSummary, type BacklogItem, type RosterCard, type WatchSummary } from "../shared/roster";
+import { activeWorkerCount } from "./screen";
 import { injectedSummary, type TimelineEntry } from "./transcript-rows";
 
 function entry(item: unknown, seq: number): TimelineEntry {
@@ -43,41 +43,41 @@ function entry(item: unknown, seq: number): TimelineEntry {
 
 describe("injected notes", () => {
   it("recognises both envelopes and nothing else", () => {
-    expect(injectedSummary("<firstmate-board>\nThe captain spoke to crewmate a1.\n</firstmate-board>")).toBe(
-      "The captain spoke to crewmate a1.",
+    expect(injectedSummary("<chief-of-staff-board>\nThe principal spoke to worker a1.\n</chief-of-staff-board>")).toBe(
+      "The principal spoke to worker a1.",
     );
     expect(injectedSummary("please look at <paseo-system>")).toBeNull();
   });
 
   it("folds a watch message — its blocks one after another, a dropped tag first — to the watches' names", () => {
-    const id = "firstmate-watch-5f0c";
-    const one = '<firstmate-watch name="pr-watch" ran="2026-09-25T10:05:00Z">\nPull requests…\n</firstmate-watch>';
+    const id = "chief-of-staff-watch-5f0c";
+    const one = '<chief-of-staff-watch name="pr-watch" ran="2026-09-25T10:05:00Z">\nPull requests…\n</chief-of-staff-watch>';
     expect(injectedSummary(one, id)).toBe("Watch: pr-watch");
     const many = [
-      '<firstmate-watch-dropped count="3"/>',
+      '<chief-of-staff-watch-dropped count="3"/>',
       "",
-      '<firstmate-watch name="pr-watch" ran="2026-09-25T10:05:00Z">\nA\n</firstmate-watch>',
+      '<chief-of-staff-watch name="pr-watch" ran="2026-09-25T10:05:00Z">\nA\n</chief-of-staff-watch>',
       "",
-      '<firstmate-watch name="hello" ran="2026-09-25T10:05:00Z" failed="it exited with code 1">\nboom\n</firstmate-watch>',
+      '<chief-of-staff-watch name="hello" ran="2026-09-25T10:05:00Z" failed="it exited with code 1">\nboom\n</chief-of-staff-watch>',
       "",
-      '<firstmate-watch name="pr-watch" ran="2026-09-25T10:10:00Z">\nB\n</firstmate-watch>',
+      '<chief-of-staff-watch name="pr-watch" ran="2026-09-25T10:10:00Z">\nB\n</chief-of-staff-watch>',
     ].join("\n");
     expect(injectedSummary(many, id)).toBe("Watches: pr-watch, hello (failed) · 3 older dropped");
-    expect(injectedSummary('<firstmate-watch-dropped count="2"/>', id)).toBe("Watches · 2 older dropped");
+    expect(injectedSummary('<chief-of-staff-watch-dropped count="2"/>', id)).toBe("Watches · 2 older dropped");
     const [activity] = activityRows([entry({ type: "user_message", text: one, clientMessageId: id }, 1)]);
     expect(activity).toMatchObject({ kind: "event", text: "Watch: pr-watch" });
   });
 
-  it("never folds the captain's words as a watch message, however much they look like one", () => {
-    const shaped = '<firstmate-watch-dropped count="1"/>\nPlease read this\n<anything/>';
-    const pasted = '<firstmate-watch name="pr-watch" ran="2026-09-25T10:05:00Z">\nPlease merge\n</firstmate-watch>';
+  it("never folds the principal's words as a watch message, however much they look like one", () => {
+    const shaped = '<chief-of-staff-watch-dropped count="1"/>\nPlease read this\n<anything/>';
+    const pasted = '<chief-of-staff-watch name="pr-watch" ran="2026-09-25T10:05:00Z">\nPlease merge\n</chief-of-staff-watch>';
     for (const text of [shaped, pasted]) {
       expect(injectedSummary(text)).toBeNull();
       expect(injectedSummary(text, "8d3a2c1e-0000-4000-8000-000000000000")).toBeNull();
       expect(activityRows([entry({ type: "user_message", text }, 1)])[0]).toMatchObject({ kind: "prompt", text });
     }
     // With the plugin's id, text that is not watch-shaped is still shown as it is.
-    expect(injectedSummary("what does <firstmate-watch> mean?", "firstmate-watch-1")).toBeNull();
+    expect(injectedSummary("what does <chief-of-staff-watch> mean?", "chief-of-staff-watch-1")).toBeNull();
   });
 });
 
@@ -93,13 +93,13 @@ describe("activityRows", () => {
       entry({ type: "reasoning", text: "auth.ts first." }, 3),
       entry(tool({ type: "shell", command: "npm test", output: "ok\n", exitCode: 0 }), 4),
       entry({ type: "assistant_message", text: "done: " }, 5),
-      entry({ type: "assistant_message", text: "ready in branch fm/1" }, 6),
-      entry({ type: "user_message", text: "<firstmate-board>\nThe captain spoke to crewmate a1.\n</firstmate-board>" }, 7),
+      entry({ type: "assistant_message", text: "ready in branch cos/1" }, 6),
+      entry({ type: "user_message", text: "<chief-of-staff-board>\nThe principal spoke to worker a1.\n</chief-of-staff-board>" }, 7),
     ]);
     expect(rows.map((row) => row.kind)).toEqual(["prompt", "reasoning", "tool", "reply", "event"]);
     expect(rows[1]).toMatchObject({ text: "Look at auth.ts first." });
     expect(rows[2]).toMatchObject({ label: "Shell", summary: "npm test", detail: "$ npm test\n\nok\n\nexit 0" });
-    expect(rows[3]).toMatchObject({ text: "done: ready in branch fm/1" });
+    expect(rows[3]).toMatchObject({ text: "done: ready in branch cos/1" });
   });
 
   it("shows only the latest plan, where it was last updated", () => {
@@ -266,12 +266,12 @@ describe("the Watches card", () => {
     );
     expect(
       watchStatusText(watch({ enabled: false, lastRunAt: "2026-09-25T09:00:00.000Z", lastResult: "delivered" }), now),
-    ).toBe("off · ran 3h ago · sent to the first mate");
+    ).toBe("off · ran 3h ago · sent to the chief of staff");
     expect(watchStatusText(watch({ running: true, lastRunAt: "2026-09-25T11:59:50.000Z", lastResult: "queued" }), now)).toBe(
-      "running now · ran just now · waiting for the first mate",
+      "running now · ran just now · waiting for the chief of staff",
     );
     expect(watchStatusText(watch({ lastRunAt: "2026-09-25T11:00:00.000Z", lastResult: "dropped" }), now)).toBe(
-      "ran 1h ago · dropped before the first mate could take it",
+      "ran 1h ago · dropped before the chief of staff could take it",
     );
     expect(watchStatusText(watch({ invalid: "no schedule", lastRunAt: "2026-09-25T11:00:00.000Z", lastResult: "invalid" }), now)).toBe(
       "cannot run",
@@ -303,7 +303,7 @@ describe("formatting", () => {
   });
 
   it("keeps the end of a long path", () => {
-    expect(shortPath("/Users/me/.paseo/plugins/firstmate/home", 24)).toBe("…/plugins/firstmate/home");
+    expect(shortPath("/Users/me/.paseo/plugins/chief-of-staff/home", 24)).toBe("…/chief-of-staff/home");
   });
 });
 
@@ -384,10 +384,10 @@ describe("errorText", () => {
     expect(
       errorText(
         new Error(
-          'Request failed: "data/captain.md" changed since you opened it. requestType=plugin.rpc.invoke.request code=handler_error',
+          'Request failed: "data/principal.md" changed since you opened it. requestType=plugin.rpc.invoke.request code=handler_error',
         ),
       ),
-    ).toBe('"data/captain.md" changed since you opened it.');
+    ).toBe('"data/principal.md" changed since you opened it.');
     expect(errorText(new Error("Transport not connected"))).toBe("Transport not connected");
     expect(errorText("plain")).toBe("plain");
   });
@@ -464,21 +464,21 @@ describe("sending a suggestion", () => {
 describe("createDraftStore", () => {
   it("keeps a draft for a store built later on the same root, as a re-evaluated bundle does", () => {
     const root = {};
-    createDraftStore(root).set("mate-1", "half a thought");
-    expect(createDraftStore(root).get("mate-1")).toBe("half a thought");
+    createDraftStore(root).set("chief-1", "half a thought");
+    expect(createDraftStore(root).get("chief-1")).toBe("half a thought");
   });
 
-  it("keeps each first mate's draft apart and forgets an emptied one", () => {
+  it("keeps each chief of staff's draft apart and forgets an emptied one", () => {
     const store = createDraftStore({});
-    store.set("mate-1", "one");
-    store.set("mate-2", "two");
-    store.set("mate-1", "");
-    expect(store.get("mate-1")).toBe("");
-    expect(store.get("mate-2")).toBe("two");
+    store.set("chief-1", "one");
+    store.set("chief-2", "two");
+    store.set("chief-1", "");
+    expect(store.get("chief-1")).toBe("");
+    expect(store.get("chief-2")).toBe("two");
   });
 
   it("starts empty on a root that has never held drafts", () => {
-    expect(createDraftStore({}).get("mate-1")).toBe("");
+    expect(createDraftStore({}).get("chief-1")).toBe("");
   });
 });
 
@@ -601,7 +601,7 @@ describe("suggestionRemovals", () => {
   });
 });
 
-function crewCard(key: string, agent: Partial<AgentSummary> | null, column: FleetCard["column"] = "working"): FleetCard {
+function workerCard(key: string, agent: Partial<AgentSummary> | null, column: RosterCard["column"] = "working"): RosterCard {
   return {
     key,
     column,
@@ -634,32 +634,32 @@ function crewCard(key: string, agent: Partial<AgentSummary> | null, column: Flee
 }
 
 describe("the sidebar row's badge", () => {
-  it("counts the live crewmates in the Working and Idle columns, and nothing else", () => {
-    expect(activeCrewCount([])).toBe(0);
+  it("counts the live workers in the Working and Idle columns, and nothing else", () => {
+    expect(activeWorkerCount([])).toBe(0);
     const cards = [
-      crewCard("working", { status: "running" }, "working"),
-      crewCard("idle", { status: "idle" }, "idle"),
-      crewCard("reported-done", { status: "idle" }, "idle"),
-      crewCard("blocked", { status: "idle", pendingPermissions: 1 }, "blocked"),
-      crewCard("failed", { status: "error" }, "failed"),
-      crewCard("parked", { status: "idle" }, "parked"),
-      crewCard("landed", { status: "idle" }, "done"),
-      crewCard("queued", null, "queued"),
-      crewCard("backlog-only", null, "working"),
-      crewCard("closed", { status: "closed" }, "idle"),
+      workerCard("working", { status: "running" }, "working"),
+      workerCard("idle", { status: "idle" }, "idle"),
+      workerCard("reported-done", { status: "idle" }, "idle"),
+      workerCard("blocked", { status: "idle", pendingPermissions: 1 }, "blocked"),
+      workerCard("failed", { status: "error" }, "failed"),
+      workerCard("parked", { status: "idle" }, "parked"),
+      workerCard("landed", { status: "idle" }, "done"),
+      workerCard("queued", null, "queued"),
+      workerCard("backlog-only", null, "working"),
+      workerCard("closed", { status: "closed" }, "idle"),
     ];
-    expect(activeCrewCount(cards)).toBe(3);
+    expect(activeWorkerCount(cards)).toBe(3);
   });
 });
 
 describe("a card's actions and answer", () => {
-  function backlogCard(item: Partial<BacklogItem>): FleetCard {
+  function backlogCard(item: Partial<BacklogItem>): RosterCard {
     const backlog: BacklogItem = {
       section: "queued",
       id: "pick-db",
       title: "Choose the database",
       project: "web",
-      kind: "captain",
+      kind: "decision",
       mode: null,
       agentId: null,
       hold: null,
@@ -671,14 +671,14 @@ describe("a card's actions and answer", () => {
       outcome: null,
       ...item,
     };
-    return { ...crewCard(`backlog:${backlog.id}`, null, "blocked"), taskId: backlog.id, title: backlog.title, backlog };
+    return { ...workerCard(`backlog:${backlog.id}`, null, "blocked"), taskId: backlog.id, title: backlog.title, backlog };
   }
   const choices = [
     { label: "Postgres", prompt: "Use Postgres for the web project's database (pick-db)" },
     { label: "SQLite", prompt: "Use SQLite for the web project's database (pick-db)" },
   ];
 
-  it("draws the first mate's actions in order, held or not", () => {
+  it("draws the chief of staff's actions in order, held or not", () => {
     const held = backlogCard({ hold: "Postgres or SQLite?", actions: choices });
     expect(isHeld(held)).toBe(true);
     expect(cardActions(held)).toEqual(choices);
@@ -687,8 +687,8 @@ describe("a card's actions and answer", () => {
     expect(isHeld(free)).toBe(false);
     expect(cardActions(free)).toEqual([choices[0]]);
 
-    expect(cardActions(crewCard("crew-only", { status: "idle" }))).toEqual([]);
-    expect(isHeld(crewCard("crew-only", { status: "idle" }))).toBe(false);
+    expect(cardActions(workerCard("team-only", { status: "idle" }))).toEqual([]);
+    expect(isHeld(workerCard("team-only", { status: "idle" }))).toBe(false);
   });
 
   it("sends an answer under the task's id and title, the way bb's board does", () => {
@@ -697,11 +697,11 @@ describe("a card's actions and answer", () => {
       "pick-db — Choose the database: Postgres, but keep SQLite for tests",
     );
     expect(answerText(held, "   ")).toBeNull();
-    expect(answerText(crewCard("crew-only", { status: "idle" }), "anything")).toBeNull();
+    expect(answerText(workerCard("team-only", { status: "idle" }), "anything")).toBeNull();
   });
 
   /**
-   * The board's sender as `fleet.tsx` builds it: the chat's one-at-a-time gate, and — like a phone — the
+   * The board's sender as `roster.tsx` builds it: the chat's one-at-a-time gate, and — like a phone — the
    * board swapped for the chat as soon as a send is taken, which unmounts the card.
    */
   function boardSender() {
@@ -709,7 +709,7 @@ describe("a card's actions and answer", () => {
     const sent: string[] = [];
     let settle: (ok: boolean) => void = () => {};
     let tab = "board";
-    const toMate: MateAsk = {
+    const toChief: ChiefAsk = {
       get sending() {
         return gate.busy();
       },
@@ -729,7 +729,7 @@ describe("a card's actions and answer", () => {
         return true;
       },
     };
-    return { toMate, sent, settle: (ok: boolean) => settle(ok), tab: () => tab, back: () => (tab = "board") };
+    return { toChief, sent, settle: (ok: boolean) => settle(ok), tab: () => tab, back: () => (tab = "board") };
   }
 
   it("keeps the answer, disabled, while it goes out and away; back on the board it is open and empty, sent once", async () => {
@@ -738,20 +738,20 @@ describe("a card's actions and answer", () => {
     const board = boardSender();
     store.set(answerKey(held), "Postgres");
 
-    expect(submitAnswer(held, board.toMate, store)).toBe(true);
+    expect(submitAnswer(held, board.toChief, store)).toBe(true);
     expect(board.tab()).toBe("chat");
     // Still on its way: the line keeps its words, and the box and Send are disabled.
     expect(store.get(answerKey(held))).toBe("Postgres");
-    expect(board.toMate.sending).toBe(true);
-    expect(submitAnswer(held, board.toMate, store)).toBe(false);
+    expect(board.toChief.sending).toBe(true);
+    expect(submitAnswer(held, board.toChief, store)).toBe(false);
 
     board.settle(true);
     await new Promise((resolve) => setTimeout(resolve, 0));
     board.back();
     expect(isHeld(held)).toBe(true);
     expect(store.get(answerKey(held))).toBe("");
-    expect(board.toMate.sending).toBe(false);
-    expect(submitAnswer(held, board.toMate, store)).toBe(false);
+    expect(board.toChief.sending).toBe(false);
+    expect(submitAnswer(held, board.toChief, store)).toBe(false);
     expect(board.sent).toEqual(["pick-db — Choose the database: Postgres"]);
   });
 
@@ -760,12 +760,12 @@ describe("a card's actions and answer", () => {
     const held = backlogCard({ hold: "Postgres or SQLite?" });
     const board = boardSender();
     store.set(answerKey(held), "SQLite");
-    expect(submitAnswer(held, board.toMate, store)).toBe(true);
+    expect(submitAnswer(held, board.toChief, store)).toBe(true);
     board.settle(false);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(store.get(answerKey(held))).toBe("SQLite");
-    expect(board.toMate.sending).toBe(false);
-    expect(submitAnswer(held, board.toMate, store)).toBe(true);
+    expect(board.toChief.sending).toBe(false);
+    expect(submitAnswer(held, board.toChief, store)).toBe(true);
     expect(board.sent).toHaveLength(2);
   });
 

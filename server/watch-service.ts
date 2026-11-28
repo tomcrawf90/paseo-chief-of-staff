@@ -1,6 +1,6 @@
 /**
  * The watch runner wired to Paseo: which home it runs in, which watches are off, and how what they
- * print reaches the first mate.
+ * print reaches the chief of staff.
  *
  * **The server half has no Paseo handle of its own.** The plugin API hands one to an RPC handler and
  * to a lifecycle hook, and nothing else — but it is the same object every time, one per plugin
@@ -8,7 +8,7 @@
  * turn any agent starts or ends passes it on. Until one has, after a plugin start, watches still run
  * and what they print waits in the queue; the board opening, or any agent's turn, releases it.
  *
- * Delivery waits while the first mate is mid-turn, asking Paseo afresh before every send. The end of
+ * Delivery waits while the chief of staff is mid-turn, asking Paseo afresh before every send. The end of
  * its turn (`agent.turn.after`) tries the queue a few times over the next seconds
  * (`WatchRunner.flushAfterTurn`), and every minute's tick tries again, so a turn whose end the plugin
  * missed delays a note by a minute at most.
@@ -18,24 +18,24 @@ import { join } from "node:path";
 
 import type { PluginLifecycleRegistration } from "@getpaseo/plugin/server";
 
-import { WATCH_MESSAGE_ID_PREFIX, type FirstmateConfig } from "../shared/fleet";
-import { resolveHome, updateFirstmateConfig } from "./config";
+import { WATCH_MESSAGE_ID_PREFIX, type ChiefOfStaffConfig } from "../shared/roster";
+import { resolveHome, updateChiefOfStaffConfig } from "./config";
 import { pluginDir } from "./data-dir";
-import { resolveMate } from "./fleet";
+import { resolveChief } from "./roster";
 import { isHomeReady } from "./home";
 import type { PaseoApi } from "./host-types";
-import { isMidTurn } from "./mate";
+import { isMidTurn } from "./chief";
 import { sendWithoutInterrupting } from "./send";
 import { serialized } from "./serialize";
 import { WatchRunner, type DeliveryOutcome } from "./watches";
 
 /**
- * Sends to the first mate only when Paseo says it is not mid-turn, asked afresh every time, under a
- * watch message id so a timeline view can tell it from the captain's words.
+ * Sends to the chief of staff only when Paseo says it is not mid-turn, asked afresh every time, under a
+ * watch message id so a timeline view can tell it from the principal's words.
  */
-export async function deliverToMate(paseo: PaseoApi | null, config: FirstmateConfig, text: string): Promise<DeliveryOutcome> {
+export async function deliverToChief(paseo: PaseoApi | null, config: ChiefOfStaffConfig, text: string): Promise<DeliveryOutcome> {
   if (paseo === null) return "wait";
-  const { agent } = await resolveMate(paseo, config);
+  const { agent } = await resolveChief(paseo, config);
   if (agent === null) return "wait";
   if (isMidTurn(agent)) return "wait";
   await sendWithoutInterrupting(paseo, agent.id, text, { messageId: `${WATCH_MESSAGE_ID_PREFIX}${randomUUID()}` });
@@ -53,7 +53,7 @@ export interface WatchService {
 
 export function startWatches(
   server: PluginLifecycleRegistration,
-  readConfig: () => Promise<FirstmateConfig>,
+  readConfig: () => Promise<ChiefOfStaffConfig>,
 ): WatchService {
   let paseo: PaseoApi | null = null;
   const remember = (handle: PaseoApi) => {
@@ -69,7 +69,7 @@ export function startWatches(
       return (await readConfig()).disabledWatches;
     },
     async deliver(text) {
-      return deliverToMate(paseo, await readConfig(), text);
+      return deliverToChief(paseo, await readConfig(), text);
     },
     stateFile: join(pluginDir(), "watches.json"),
     scriptStateRoot: join(pluginDir(), "watch-state"),
@@ -79,7 +79,7 @@ export function startWatches(
   const offEnded = server.addHook("agent.turn.after", async (event, context) => {
     remember(context.paseo);
     const config = await readConfig();
-    if (event.agent.id === config.mateAgentId.trim()) runner.flushAfterTurn();
+    if (event.agent.id === config.chiefAgentId.trim()) runner.flushAfterTurn();
   });
   const stopTimer = runner.start();
 
@@ -88,11 +88,11 @@ export function startWatches(
     remember,
     toggle(name, enabled) {
       // Read and written as one step, so two quick toggles cannot undo each other.
-      return serialized("firstmate.watch.toggle", async () => {
+      return serialized("chief-of-staff.watch.toggle", async () => {
         const off = new Set((await readConfig()).disabledWatches);
         if (enabled) off.delete(name);
         else off.add(name);
-        await updateFirstmateConfig({ disabledWatches: [...off].sort() });
+        await updateChiefOfStaffConfig({ disabledWatches: [...off].sort() });
       });
     },
     stop() {

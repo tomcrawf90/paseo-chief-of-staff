@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { FirstmateConfigSchema } from "../shared/fleet";
+import { ChiefOfStaffConfigSchema } from "../shared/roster";
 import {
   CHARTER_FILE,
   NEW_CHARTER_FILE,
@@ -45,12 +45,12 @@ async function editCopy(home: string, words: string): Promise<void> {
   await writeFile(join(home, CHARTER_FILE), `${copy.slice(0, noteEnd)}\n\n${words}\n`, "utf8");
 }
 
-// Two versions of the plugin's charter templates, as two releases would ship them.
-const BODY1 = "# First mate\n\nVersion one. Home: {{home}}.";
-const BODY2 = "# First mate\n\nVersion two. Home: {{home}}.";
+// Two versions of the plugin's charter templates, as two releases would carry them.
+const BODY1 = "# Chief of staff\n\nVersion one. Home: {{home}}.";
+const BODY2 = "# Chief of staff\n\nVersion two. Home: {{home}}.";
 const NEW = "<!-- for comparing -->\n\n{{charter}}\n";
-const V1: PluginCharter = { charter: `<!-- firstmate-charter {{fingerprint}} -->\n\n${BODY1}\n`, charterNew: NEW };
-const V2: PluginCharter = { charter: `<!-- firstmate-charter {{fingerprint}} -->\n\n${BODY2}\n`, charterNew: NEW };
+const V1: PluginCharter = { charter: `<!-- chief-of-staff-charter {{fingerprint}} -->\n\n${BODY1}\n`, charterNew: NEW };
+const V2: PluginCharter = { charter: `<!-- chief-of-staff-charter {{fingerprint}} -->\n\n${BODY2}\n`, charterNew: NEW };
 
 describe("syncCharter", () => {
   it("writes the plugin's charter under a note with its fingerprint", async () => {
@@ -63,7 +63,7 @@ describe("syncCharter", () => {
     expect(await exists(join(home, NEW_CHARTER_FILE))).toBe(false);
   });
 
-  it("follows the plugin while the captain has not edited it", async () => {
+  it("follows the plugin while the principal has not edited it", async () => {
     const home = await tempHome();
     await syncCharter(home, V1);
     const state = await syncCharter(home, V2);
@@ -71,25 +71,25 @@ describe("syncCharter", () => {
     expect(await read(home, CHARTER_FILE)).toContain("Version two.");
   });
 
-  it("keeps an edited copy, and puts a changed plugin charter beside it until the captain is done", async () => {
+  it("keeps an edited copy, and puts a changed plugin charter beside it until the principal is done", async () => {
     const home = await tempHome();
     await syncCharter(home, V1);
-    await editCopy(home, "# My first mate\n\nHome: {{home}}. Speak like a pirate.");
+    await editCopy(home, "# My chief of staff\n\nHome: {{home}}. Speak formally.");
 
-    // The same plugin charter: the edit is simply the captain's.
+    // The same plugin charter: the edit is simply the principal's.
     expect(await syncCharter(home, V1)).toMatchObject({ edited: true, outdated: false });
     expect(await exists(join(home, NEW_CHARTER_FILE))).toBe(false);
 
     // A new plugin charter: the edit is kept and used, and the new one is offered for comparison.
     const state = await syncCharter(home, V2);
-    expect(state).toEqual({ template: "# My first mate\n\nHome: {{home}}. Speak like a pirate.", edited: true, outdated: true });
-    expect(await read(home, CHARTER_FILE)).toContain("Speak like a pirate.");
+    expect(state).toEqual({ template: "# My chief of staff\n\nHome: {{home}}. Speak formally.", edited: true, outdated: true });
+    expect(await read(home, CHARTER_FILE)).toContain("Speak formally.");
     expect(await read(home, NEW_CHARTER_FILE)).toContain("Version two.");
     expect((await readCharterState(home, V2)).outdated).toBe(true);
 
     await acknowledgeCharter(home, V2);
     expect(await exists(join(home, NEW_CHARTER_FILE))).toBe(false);
-    expect(await read(home, CHARTER_FILE)).toContain("Speak like a pirate.");
+    expect(await read(home, CHARTER_FILE)).toContain("Speak formally.");
     expect(await readCharterState(home, V2)).toMatchObject({ edited: true, outdated: false });
     expect(await syncCharter(home, V2)).toMatchObject({ edited: true, outdated: false });
   });
@@ -100,7 +100,7 @@ describe("syncCharter", () => {
     await editCopy(home, "Mine.");
     await writeFile(join(home, CHARTER_FILE), "<!-- nothing but a note -->\n", "utf8");
     expect(await syncCharter(home, V2)).toEqual({ template: BODY2, edited: false, outdated: false });
-    expect(await read(home, CHARTER_FILE)).toContain(`firstmate-charter ${fingerprint(V2.charter)}`);
+    expect(await read(home, CHARTER_FILE)).toContain(`chief-of-staff-charter ${fingerprint(V2.charter)}`);
 
     await rm(join(home, CHARTER_FILE));
     expect(await syncCharter(home, V2)).toMatchObject({ edited: false });
@@ -114,7 +114,7 @@ describe("syncCharter", () => {
 
     await acknowledgeCharter(home, V1);
     const copy = await read(home, CHARTER_FILE);
-    expect(copy).toContain(`firstmate-charter ${fingerprint(V1.charter)}`);
+    expect(copy).toContain(`chief-of-staff-charter ${fingerprint(V1.charter)}`);
     expect(copy).toContain("# Written from scratch");
     expect(await readCharterState(home, V1)).toMatchObject({ edited: true, outdated: false });
   });
@@ -131,20 +131,20 @@ describe("syncCharter", () => {
 });
 
 describe("prepareHome and the charter", () => {
-  it("renders AGENTS.md from the captain's copy, placeholders filled and notes left out", async () => {
+  it("renders AGENTS.md from the principal's copy, placeholders filled and notes left out", async () => {
     const home = await tempHome();
-    await prepareHome(home, FirstmateConfigSchema.parse({}));
+    await prepareHome(home, ChiefOfStaffConfigSchema.parse({}));
     const agents = await read(home, "AGENTS.md");
-    expect(agents).toMatch(/^<!-- Written by the Paseo FirstMate plugin from data\/charter\.md/);
+    expect(agents).toMatch(/^<!-- Written by the Paseo Chief of Staff plugin from data\/charter\.md/);
     expect(agents).toContain(`Your home is \`${home}\``);
-    expect(agents).not.toContain("firstmate-charter");
+    expect(agents).not.toContain("chief-of-staff-charter");
     expect(fingerprint(await read(home, CHARTER_FILE))).toBe(fingerprint(await readTemplate(TEMPLATES.charter)));
     // Pinned so a charter change is deliberate: every untouched home follows it, and every edited one is
-    // offered it as charter.new.md. e0b749cb695c5df6 was the charter as it moved into templates/.
-    expect(fingerprint(await readTemplate(TEMPLATES.charter))).toBe("6acc0d818b9dacda");
+    // offered it as charter.new.md. e0b749cb695c5df6 was the charter as it moved into templates/; 229aaef5d0e98f6c is Chief of Staff's first.
+    expect(fingerprint(await readTemplate(TEMPLATES.charter))).toBe("229aaef5d0e98f6c");
 
-    await editCopy(home, "# My first mate\n\n<!-- a note to myself -->\nYour home is {{home}}; keep it tidy.");
-    await prepareHome(home, FirstmateConfigSchema.parse({}));
+    await editCopy(home, "# My chief of staff\n\n<!-- a note to myself -->\nYour home is {{home}}; keep it tidy.");
+    await prepareHome(home, ChiefOfStaffConfigSchema.parse({}));
     const edited = await read(home, "AGENTS.md");
     expect(edited).toContain(`Your home is ${home}; keep it tidy.`);
     expect(edited).not.toContain("a note to myself");

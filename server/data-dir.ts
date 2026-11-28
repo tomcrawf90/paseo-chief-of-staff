@@ -1,7 +1,7 @@
 /**
- * Where this plugin keeps its own files: `$PASEO_HOME/plugin-data/firstmate/`.
+ * Where this plugin keeps its own files: `$PASEO_HOME/plugin-data/chief-of-staff/`.
  *
- * They used to live in `$PASEO_HOME/plugins/firstmate/`, which is also where Paseo
+ * They used to live in `$PASEO_HOME/plugins/chief-of-staff/`, which is also where Paseo
  * installs an npm or Git plugin, and `paseo plugin remove` deletes that
  * directory whole. Paseo never touches `plugin-data/`. `migrateLegacyData`
  * carries the files over by name — never the directory itself, which on a
@@ -14,7 +14,7 @@ import { cpSync, linkSync, lstatSync, mkdirSync, renameSync, rmSync } from "node
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
-export const PLUGIN_ID = "firstmate";
+export const PLUGIN_ID = "chief-of-staff";
 
 export function paseoHome(): string {
   return process.env.PASEO_HOME ?? join(homedir(), ".paseo");

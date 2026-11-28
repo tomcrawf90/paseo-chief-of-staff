@@ -1,35 +1,35 @@
 /**
- * What the captain can do to one crewmate from the board: steer it, interrupt
- * its turn, end it, or have the first mate relaunch it.
+ * What the principal can do to one worker from the board: steer it, interrupt
+ * its turn, end it, or have the chief of staff relaunch it.
  *
- * None of these tears anything down. Ending a crewmate archives the agent and
+ * None of these tears anything down. Ending a worker archives the agent and
  * leaves its workspace and worktree exactly as they are; relaunching is the
- * first mate's job, because it owns the brief and the backlog.
+ * chief of staff's job, because it owns the brief and the backlog.
  *
- * Steering goes straight to the crewmate — the captain's words are
- * authoritative, as if typed into its tab — and the first mate hears about it
- * when that turn ends, through `CaptainSteers` and the `agent.turn.after` hook.
+ * Steering goes straight to the worker — the principal's words are
+ * authoritative, as if typed into its tab — and the chief of staff hears about it
+ * when that turn ends, through `PrincipalSteers` and the `agent.turn.after` hook.
  */
 import type { PluginLifecycleRegistration } from "@getpaseo/plugin/server";
 
-import { CREW_LABELS, type FirstmateConfig } from "../shared/fleet";
+import { WORKER_LABELS, type ChiefOfStaffConfig } from "../shared/roster";
 import { stopAgent } from "./cli";
-import { closingText, fetchLiveAgent, resolveMate } from "./fleet";
+import { closingText, fetchLiveAgent, resolveChief } from "./roster";
 import type { PaseoAgent, PaseoApi, TimelineItem } from "./host-types";
-import { askMate } from "./mate";
+import { askChief } from "./chief";
 import { sendWithoutInterrupting } from "./send";
 import { TEMPLATES, message } from "./templates";
 import { readEndedTurn } from "./turn";
 
-/** The most of a crewmate's answer relayed to the first mate; the same cap Paseo's own notification uses. */
+/** The most of a worker's answer relayed to the chief of staff; the same cap Paseo's own notification uses. */
 const MAX_RELAYED_CHARS = 4000;
 
-/** Refuses anything that is not a live crewmate, so the board cannot be pointed at an arbitrary agent. */
-async function requireCrew(paseo: PaseoApi, agentId: string): Promise<PaseoAgent> {
+/** Refuses anything that is not a live worker, so the board cannot be pointed at an arbitrary agent. */
+async function requireWorker(paseo: PaseoApi, agentId: string): Promise<PaseoAgent> {
   const agent = await fetchLiveAgent(paseo, agentId);
   if (agent === null) throw new Error(`Paseo has no live agent ${agentId}.`);
-  if (agent.labels[CREW_LABELS.role] !== CREW_LABELS.crewRole) {
-    throw new Error(`${agent.title ?? agentId} is not one of the crew.`);
+  if (agent.labels[WORKER_LABELS.role] !== WORKER_LABELS.workerRole) {
+    throw new Error(`${agent.title ?? agentId} is not one of the team.`);
   }
   return agent;
 }
@@ -38,9 +38,9 @@ async function requireCrew(paseo: PaseoApi, agentId: string): Promise<PaseoAgent
 const STEER_TTL_MS = 60 * 60 * 1000;
 
 /**
- * What the captain has said to each crewmate that the first mate has not yet
- * been told about. In memory: a plugin reload forgets it, and the first mate
- * learns of the exchange the next time it looks at that crewmate.
+ * What the principal has said to each worker that the chief of staff has not yet
+ * been told about. In memory: a plugin reload forgets it, and the chief of staff
+ * learns of the exchange the next time it looks at that worker.
  *
  * A steer is handed over only by a turn that *contains* it — its text is one
  * of the ended turn's user messages. The first `agent.turn.after` after a steer is
@@ -48,7 +48,7 @@ const STEER_TTL_MS = 60 * 60 * 1000;
  * first, and a provider that cannot join a running turn cancels it and starts
  * a new one, so the ended turn has to show it read the words.
  */
-export class CaptainSteers {
+export class PrincipalSteers {
   private readonly pending = new Map<string, Array<{ text: string; at: number }>>();
 
   constructor(private readonly now: () => number = Date.now) {}
@@ -64,7 +64,7 @@ export class CaptainSteers {
     else this.pending.set(agentId, kept);
   }
 
-  /** Whether any steer to this crewmate is still waiting to be relayed. */
+  /** Whether any steer to this worker is still waiting to be relayed. */
   has(agentId: string): boolean {
     return this.fresh(agentId).length > 0;
   }
@@ -89,8 +89,8 @@ export class CaptainSteers {
  * Recorded before the send, so a turn that ends the instant the message lands
  * still finds it; taken back if the send fails.
  */
-export async function steerCrew(paseo: PaseoApi, steers: CaptainSteers, agentId: string, text: string): Promise<void> {
-  await requireCrew(paseo, agentId);
+export async function steerWorker(paseo: PaseoApi, steers: PrincipalSteers, agentId: string, text: string): Promise<void> {
+  await requireWorker(paseo, agentId);
   steers.record(agentId, text);
   try {
     await sendWithoutInterrupting(paseo, agentId, text);
@@ -100,19 +100,19 @@ export async function steerCrew(paseo: PaseoApi, steers: CaptainSteers, agentId:
   }
 }
 
-export async function interruptCrew(paseo: PaseoApi, agentId: string): Promise<void> {
-  await requireCrew(paseo, agentId);
+export async function interruptWorker(paseo: PaseoApi, agentId: string): Promise<void> {
+  await requireWorker(paseo, agentId);
   await stopAgent(agentId);
 }
 
-export async function exitCrew(paseo: PaseoApi, agentId: string): Promise<void> {
-  await requireCrew(paseo, agentId);
+export async function exitWorker(paseo: PaseoApi, agentId: string): Promise<void> {
+  await requireWorker(paseo, agentId);
   await paseo.agents.ref(agentId).archive();
 }
 
-/** What the first mate is asked when the captain presses Relaunch (`templates/messages/relaunch.md`). */
+/** What the chief of staff is asked when the principal presses Relaunch (`templates/messages/relaunch.md`). */
 export function relaunchText(agent: Pick<PaseoAgent, "id" | "title" | "labels">, note: string): Promise<string> {
-  const task = agent.labels[CREW_LABELS.task];
+  const task = agent.labels[WORKER_LABELS.task];
   return message(TEMPLATES.relaunch, {
     worker: task ?? `"${agent.title ?? agent.id}"`,
     agentId: agent.id,
@@ -120,15 +120,15 @@ export function relaunchText(agent: Pick<PaseoAgent, "id" | "title" | "labels">,
   });
 }
 
-export async function relaunchCrew(paseo: PaseoApi, agentId: string, note: string): Promise<string> {
-  const agent = await requireCrew(paseo, agentId);
-  return askMate(paseo, { text: await relaunchText(agent, note) });
+export async function relaunchWorker(paseo: PaseoApi, agentId: string, note: string): Promise<string> {
+  const agent = await requireWorker(paseo, agentId);
+  return askChief(paseo, { text: await relaunchText(agent, note) });
 }
 
-/** What the first mate is told when a turn the captain started from the board ends (`templates/messages/steer-relay.md`). */
+/** What the chief of staff is told when a turn the principal started from the board ends (`templates/messages/steer-relay.md`). */
 export async function relayText(
   agent: { id: string; title: string | null },
-  captain: readonly string[],
+  principal: readonly string[],
   answer: string | null,
 ): Promise<string> {
   const response =
@@ -140,21 +140,21 @@ export async function relayText(
   return message(TEMPLATES.steerRelay, {
     agentId: agent.id,
     title: agent.title ?? agent.id,
-    captain: captain.join("\n\n"),
+    principal: principal.join("\n\n"),
     response,
   });
 }
 
 /**
- * Paseo tells the first mate when a crewmate *it* prompted finishes. A turn
- * the captain started from the board was prompted by nobody Paseo knows to
- * notify, so this hook does it: when that turn ends, the first mate gets what
- * the captain said and what the crewmate answered.
+ * Paseo tells the chief of staff when a worker *it* prompted finishes. A turn
+ * the principal started from the board was prompted by nobody Paseo knows to
+ * notify, so this hook does it: when that turn ends, the chief of staff gets what
+ * the principal said and what the worker answered.
  */
 export function registerSteerRelay(
   server: PluginLifecycleRegistration,
-  steers: CaptainSteers,
-  readConfig: () => Promise<FirstmateConfig>,
+  steers: PrincipalSteers,
+  readConfig: () => Promise<ChiefOfStaffConfig>,
   readTurn: (paseo: PaseoApi, agentId: string, turnId: string | null) => Promise<TimelineItem[]> = readEndedTurn,
 ): () => void {
   return server.addHook("agent.turn.after", async (event, { paseo }) => {
@@ -166,13 +166,13 @@ export function registerSteerRelay(
     try {
       const turn = await readTurn(paseo, event.agent.id, event.turnId);
       const userMessages = turn.flatMap((item) => (item.type === "user_message" ? [item.text] : []));
-      const captain = steers.take(event.agent.id, userMessages);
-      if (captain === null) return;
-      const mate = await resolveMate(paseo, await readConfig());
-      if (mate.agent === null) return;
-      await sendWithoutInterrupting(paseo, mate.agent.id, await relayText(event.agent, captain, closingText(turn)));
+      const principal = steers.take(event.agent.id, userMessages);
+      if (principal === null) return;
+      const chief = await resolveChief(paseo, await readConfig());
+      if (chief.agent === null) return;
+      await sendWithoutInterrupting(paseo, chief.agent.id, await relayText(event.agent, principal, closingText(turn)));
     } catch (error) {
-      console.error(`[firstmate] could not tell the first mate about the captain's words to ${event.agent.id}:`, error);
+      console.error(`[chief-of-staff] could not tell the chief of staff about the principal's words to ${event.agent.id}:`, error);
     }
   });
 }

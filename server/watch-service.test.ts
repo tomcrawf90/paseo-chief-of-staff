@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { FirstmateConfigSchema } from "../shared/fleet";
+import { ChiefOfStaffConfigSchema } from "../shared/roster";
 import type { PaseoApi } from "./host-types";
-import { deliverToMate } from "./watch-service";
+import { deliverToChief } from "./watch-service";
 
-/** A Paseo whose first mate is in `status`, recording what is sent to it. */
+/** A Paseo whose chief of staff is in `status`, recording what is sent to it. */
 function paseoWith(status: string) {
   const sent: Array<{ text: string; options: unknown }> = [];
   const paseo = {
@@ -20,24 +20,24 @@ function paseoWith(status: string) {
   return { paseo, sent };
 }
 
-const config = FirstmateConfigSchema.parse({ mateAgentId: "mate-1" });
+const config = ChiefOfStaffConfigSchema.parse({ chiefAgentId: "chief-1" });
 
-describe("deliverToMate", () => {
+describe("deliverToChief", () => {
   it("never sends into a running turn, however it came to be asked", async () => {
     for (const status of ["running", "initializing"]) {
       const { paseo, sent } = paseoWith(status);
-      expect(await deliverToMate(paseo, config, "note")).toBe("wait");
+      expect(await deliverToChief(paseo, config, "note")).toBe("wait");
       expect(sent).toEqual([]);
     }
   });
 
-  it("sends to an idle first mate without interrupting, and waits without one or without Paseo", async () => {
+  it("sends to an idle chief of staff without interrupting, and waits without one or without Paseo", async () => {
     const { paseo, sent } = paseoWith("idle");
-    expect(await deliverToMate(paseo, config, "note")).toBe("sent");
+    expect(await deliverToChief(paseo, config, "note")).toBe("sent");
     expect(sent).toEqual([
-      { text: "note", options: { activeTurnBehavior: "steer", messageId: expect.stringMatching(/^firstmate-watch-[0-9a-f-]{36}$/) } },
+      { text: "note", options: { activeTurnBehavior: "steer", messageId: expect.stringMatching(/^chief-of-staff-watch-[0-9a-f-]{36}$/) } },
     ]);
-    expect(await deliverToMate(paseo, FirstmateConfigSchema.parse({}), "note")).toBe("wait");
-    expect(await deliverToMate(null, config, "note")).toBe("wait");
+    expect(await deliverToChief(paseo, ChiefOfStaffConfigSchema.parse({}), "note")).toBe("wait");
+    expect(await deliverToChief(null, config, "note")).toBe("wait");
   });
 });

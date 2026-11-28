@@ -1,8 +1,8 @@
 /**
- * The sidebar item: the FirstMate row, with a badge counting the crewmates
+ * The sidebar item: the Chief of Staff row, with a badge counting the workers
  * that are working or idle, and none while that is zero.
  *
- * It reads the board's own fleet query, so with the screen or a panel open the
+ * It reads the board's own roster query, so with the screen or a panel open the
  * three poll once between them; with neither open, it is what keeps the poll
  * going.
  */
@@ -13,14 +13,14 @@ import { useMemo } from "react";
 import { Text, View } from "react-native";
 
 import { displaySettings } from "../shared/settings";
-import { useFleet } from "./fleet";
-import { FLEET_SCREEN_ID, activeCrewCount } from "./screen";
+import { useRoster } from "./roster";
+import { ROSTER_SCREEN_ID, activeWorkerCount } from "./screen";
 import { FONT_SIZE } from "./type-scale";
 
-export function FleetSidebarItem({ theme, currentScreen, openScreen }: PluginSidebarItemProps) {
+export function RosterSidebarItem({ theme, currentScreen, openScreen }: PluginSidebarItemProps) {
   const display = useSettings(displaySettings);
-  const fleet = useFleet(display.status === "ready" ? display.values.pollSeconds : 5);
-  const count = activeCrewCount(fleet.data?.cards ?? []);
+  const roster = useRoster(display.status === "ready" ? display.values.pollSeconds : 5);
+  const count = activeWorkerCount(roster.data?.cards ?? []);
 
   const styles = useMemo(
     () => ({
@@ -39,19 +39,19 @@ export function FleetSidebarItem({ theme, currentScreen, openScreen }: PluginSid
 
   return (
     <SidebarRow
-      icon="Ship"
-      active={currentScreen?.screenId === FLEET_SCREEN_ID}
+      icon="Briefcase"
+      active={currentScreen?.screenId === ROSTER_SCREEN_ID}
       trailing={
         count === 0 ? undefined : (
           <View
             style={styles.badge}
-            accessibilityLabel={`${count} ${count === 1 ? "crewmate" : "crewmates"} working or idle`}
+            accessibilityLabel={`${count} ${count === 1 ? "worker" : "workers"} working or idle`}
           >
             <Text style={styles.badgeText}>{count}</Text>
           </View>
         )
       }
-      onPress={() => openScreen({ screenId: FLEET_SCREEN_ID })}
+      onPress={() => openScreen({ screenId: ROSTER_SCREEN_ID })}
     />
   );
 }

@@ -1,7 +1,7 @@
 /**
- * A crewmate's timeline, turned into the rows the Watch view draws.
+ * A worker's timeline, turned into the rows the Watch view draws.
  *
- * Watching a crewmate is about the machinery, so this keeps the reasoning, every tool call with what it ran and
+ * Watching a worker is about the machinery, so this keeps the reasoning, every tool call with what it ran and
  * what came back, and the plan — the latest one only, since each update
  * restates the whole list.
  */

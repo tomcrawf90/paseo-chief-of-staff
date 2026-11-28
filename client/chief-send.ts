@@ -1,8 +1,8 @@
 /**
- * Sending the captain's words to the first mate. Bearings and Ahoy, a
+ * Sending the principal's words to the chief of staff. Status and Recap, a
  * suggestion's button and a card's actions all go through here, so they share
- * one message in flight at a time per first mate, and a failure is reported
- * the same way whichever sent it. What the first mate does with a message that
+ * one message in flight at a time per chief of staff, and a failure is reported
+ * the same way whichever sent it. What the chief of staff does with a message that
  * arrives mid-turn is the daemon's (`server/send.ts`); the conversation itself
  * is in Paseo, where the message shows up like any other.
  *
@@ -14,7 +14,7 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/react-native";
 import { useSyncExternalStore } from "react";
 
-import { askMate, askMateCommand, type MateCommand } from "../shared/fleet";
+import { askChief, askChiefCommand, type ChiefCommand } from "../shared/roster";
 import { errorText } from "./format";
 
 /** One task at a time; a second started while the first runs is refused. */
@@ -55,17 +55,17 @@ export function createSendGate(): SendGate {
 
 const gates = new Map<string, SendGate>();
 
-function gateFor(mateId: string): SendGate {
-  let gate = gates.get(mateId);
+function gateFor(chiefId: string): SendGate {
+  let gate = gates.get(chiefId);
   if (gate === undefined) {
     gate = createSendGate();
-    gates.set(mateId, gate);
+    gates.set(chiefId, gate);
   }
   return gate;
 }
 
-export interface MateSender {
-  /** A message to the first mate is on its way. */
+export interface ChiefSender {
+  /** A message to the chief of staff is on its way. */
   sending: boolean;
   /**
    * Sends a message, unless one is already on its way; false when refused. A
@@ -73,15 +73,15 @@ export interface MateSender {
    * daemon has taken it.
    */
   send: (text: string, onFailure?: () => void, onSent?: () => void) => boolean;
-  /** Bearings or Ahoy, worded on the daemon; refused and reported like `send`. */
-  command: (command: MateCommand, onSent?: () => void) => boolean;
+  /** Status or Recap, worded on the daemon; refused and reported like `send`. */
+  command: (command: ChiefCommand, onSent?: () => void) => boolean;
 }
 
-export function useMateSender(mateId: string): MateSender {
-  const ask = useRpc(askMate);
-  const askCommand = useRpc(askMateCommand);
+export function useChiefSender(chiefId: string): ChiefSender {
+  const ask = useRpc(askChief);
+  const askCommand = useRpc(askChiefCommand);
   const toast = useToast();
-  const gate = gateFor(mateId);
+  const gate = gateFor(chiefId);
   const sending = useSyncExternalStore(gate.subscribe, gate.busy);
 
   function deliver(task: () => Promise<unknown>, onFailure?: () => void, onSent?: () => void): boolean {

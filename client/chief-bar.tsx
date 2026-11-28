@@ -1,6 +1,6 @@
 /**
- * The first mate's quick actions, in a row under the screen's header: Bearings
- * and Ahoy, then its context meter, Compact and Restart. The conversation
+ * The chief of staff's quick actions, in a row under the screen's header: Status
+ * and Recap, then its context meter, Compact and Restart. The conversation
  * itself happens in Paseo, so a request sent from here shows up there; a toast
  * says it has gone.
  *
@@ -13,28 +13,28 @@ import { useToast } from "@getpaseo/plugin/client/react-native";
 import { useMemo } from "react";
 import { View } from "react-native";
 
-import type { AgentSummary, MateCommand } from "../shared/fleet";
-import { MateControls } from "./mate-controls";
-import { useMateSender } from "./mate-send";
+import type { AgentSummary, ChiefCommand } from "../shared/roster";
+import { ChiefControls } from "./chief-controls";
+import { useChiefSender } from "./chief-send";
 import { IconButton } from "./ui";
 import { useAgentTimeline } from "./use-timeline";
 
-export function MateBar({
-  mate,
+export function ChiefBar({
+  chief,
   theme,
   compact,
   onChanged,
 }: {
-  mate: AgentSummary;
+  chief: AgentSummary;
   theme: PluginTheme;
   compact: boolean;
   /** After a compact or a restart, so the board catches up without waiting for its poll. */
   onChanged: () => void;
 }) {
   const toast = useToast();
-  const { sending, command } = useMateSender(mate.id);
-  const timeline = useAgentTimeline(mate.id, `${mate.updatedAt}:${mate.pendingPermissions}`, 1);
-  const status = timeline.agent?.status ?? mate.status;
+  const { sending, command } = useChiefSender(chief.id);
+  const timeline = useAgentTimeline(chief.id, `${chief.updatedAt}:${chief.pendingPermissions}`, 1);
+  const status = timeline.agent?.status ?? chief.status;
   const usage = timeline.agent?.lastUsage;
 
   const styles = useMemo(
@@ -53,22 +53,22 @@ export function MateBar({
     [theme, compact],
   );
 
-  function send(which: MateCommand): void {
-    command(which, () => toast.show("Sent to the first mate.", { variant: "success" }));
+  function send(which: ChiefCommand): void {
+    command(which, () => toast.show("Sent to the chief of staff.", { variant: "success" }));
   }
 
   return (
     <View style={styles.bar}>
       <IconButton
-        icon="Compass"
-        label="Bearings"
+        icon="Gauge"
+        label="Status"
         showLabel
         theme={theme}
         disabled={sending}
-        onPress={() => send("bearings")}
+        onPress={() => send("status")}
       />
-      <IconButton icon="Anchor" label="Ahoy" showLabel theme={theme} disabled={sending} onPress={() => send("ahoy")} />
-      <MateControls
+      <IconButton icon="History" label="Recap" showLabel theme={theme} disabled={sending} onPress={() => send("recap")} />
+      <ChiefControls
         theme={theme}
         compact={compact}
         usedTokens={usage?.contextWindowUsedTokens}

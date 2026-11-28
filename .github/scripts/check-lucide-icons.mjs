@@ -9,7 +9,7 @@
  * (#111): Lucide dropped its brand icons, and `"Github"` went with them. A `<Icon name>` with an
  * unknown name does not fail; it silently draws nothing.
  *
- * So this reads the names straight out of the `lucide-react-native` Paseo's app ships, at
+ * So this reads the names straight out of the `lucide-react-native` Paseo's app bundles, at
  * `LUCIDE_VERSION`, and compares every string literal the client code passes as an icon:
  *
  * - the value of an `icon:` property or an `icon=` / `name=` JSX attribute, including both arms

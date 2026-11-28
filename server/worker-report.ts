@@ -1,25 +1,25 @@
 /**
- * What a crewmate says about itself.
+ * What a worker says about itself.
  *
- * Every crewmate brief ends with the same instruction: finish every turn with
+ * Every worker brief ends with the same instruction: finish every turn with
  * one status line, `<state>: <one short line>`, as the last line of the last
- * message. That line is the whole protocol between a crewmate and everything
+ * message. That line is the whole protocol between a worker and everything
  * that watches it — the board files the card under it, and the hooks decide
- * from it whether the first mate has to be woken.
+ * from it whether the chief of staff has to be woken.
  *
  * A turn that ends without one is not an error: the card falls back to what
- * Paseo knows (running, idle, waiting on a permission), and the first mate is
- * told the crewmate stopped without saying why.
+ * Paseo knows (running, idle, waiting on a permission), and the chief of staff is
+ * told the worker stopped without saying why.
  */
-import type { CrewState } from "../shared/fleet";
+import type { WorkerState } from "../shared/roster";
 
-export interface CrewReport {
-  state: CrewState;
+export interface WorkerReport {
+  state: WorkerState;
   /** The words after the colon, trimmed. */
   text: string;
 }
 
-const STATES: ReadonlyArray<CrewState> = [
+const STATES: ReadonlyArray<WorkerState> = [
   "working",
   "needs-decision",
   "blocked",
@@ -36,17 +36,17 @@ const STATES: ReadonlyArray<CrewState> = [
 const STATUS_LINE =
   /^\s*(?:[-*>]\s*)?(?:\*\*|__)?(?:status\s*[:=]\s*)?(working|needs[-_ ]decision|blocked|paused|done|failed|resolved)(?:\*\*|__)?\s*(?:\[[^\]]*\]\s*)?:\s*(.*?)\s*(?:\*\*|__)?\s*$/i;
 
-function normalizeState(raw: string): CrewState | null {
+function normalizeState(raw: string): WorkerState | null {
   const state = raw.toLowerCase().replace(/[_ ]/g, "-");
   return STATES.find((candidate) => candidate === state) ?? null;
 }
 
 /**
- * The status line in a crewmate's last message: the last line that matches,
+ * The status line in a worker's last message: the last line that matches,
  * searched from the end, within the final few non-empty lines. A status word
  * earlier in the message is prose ("the build is done: …"), not a report.
  */
-export function parseCrewReport(message: string | null | undefined, window = 4): CrewReport | null {
+export function parseWorkerReport(message: string | null | undefined, window = 4): WorkerReport | null {
   if (message === null || message === undefined) return null;
   const lines = message
     .replace(/\r\n?/g, "\n")

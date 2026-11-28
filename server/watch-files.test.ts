@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { watchPath } from "../shared/fleet";
+import { watchPath } from "../shared/roster";
 import { TEMPLATES, readTemplate } from "./templates";
 import {
   assessBuiltIn,
@@ -20,7 +20,7 @@ afterEach(async () => {
 });
 
 async function tempHome(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "firstmate-watches-"));
+  const dir = await mkdtemp(join(tmpdir(), "chief-of-staff-watches-"));
   tempDirs.push(dir);
   await mkdir(join(dir, "watches"));
   return dir;
@@ -78,15 +78,15 @@ describe("listWatches", () => {
   });
 
   it("finds none in a home without the folder", async () => {
-    const home = await mkdtemp(join(tmpdir(), "firstmate-watches-"));
+    const home = await mkdtemp(join(tmpdir(), "chief-of-staff-watches-"));
     tempDirs.push(home);
     expect(await listWatches(home)).toEqual([]);
   });
 });
 
 describe("built-in watches", () => {
-  const v1 = "#!/bin/sh\n# schedule: */5 * * * *\n# firstmate-watch {{fingerprint}} (leave it)\necho one\n";
-  const v2 = "#!/bin/sh\n# schedule: */5 * * * *\n# firstmate-watch {{fingerprint}} (leave it)\necho two\n";
+  const v1 = "#!/bin/sh\n# schedule: */5 * * * *\n# chief-of-staff-watch {{fingerprint}} (leave it)\necho one\n";
+  const v2 = "#!/bin/sh\n# schedule: */5 * * * *\n# chief-of-staff-watch {{fingerprint}} (leave it)\necho two\n";
   const copy = (template: string) => template.replace("{{fingerprint}}", watchFingerprint(template));
 
   it("follow the plugin until edited, and say when an edited one has fallen behind", () => {
@@ -106,7 +106,7 @@ describe("built-in watches", () => {
     await seedWatches(home);
     const path = join(home, "watches", "pr-watch");
     const seeded = await readFile(path, "utf8");
-    expect(seeded).toMatch(/firstmate-watch [0-9a-f]{16}/);
+    expect(seeded).toMatch(/chief-of-staff-watch [0-9a-f]{16}/);
     expect(seeded).not.toContain("{{fingerprint}}");
     expect((await stat(path)).mode & 0o111).not.toBe(0);
     const readme = await readFile(join(home, "watches", "README.md"), "utf8");
@@ -118,7 +118,7 @@ describe("built-in watches", () => {
     expect(watch).toMatchObject({ name: "pr-watch", scheduleText: "*/5 * * * *", invalid: null });
     expect((await builtInStates(home)).get("pr-watch")).toEqual({ rewrite: false, edited: false, outdated: false });
 
-    const edited = `${seeded}\n// the captain's own line\n`;
+    const edited = `${seeded}\n// the principal's own line\n`;
     await writeFile(path, edited, "utf8");
     await writeFile(join(home, "watches", "README.md"), "mine", "utf8");
     await seedWatches(home);

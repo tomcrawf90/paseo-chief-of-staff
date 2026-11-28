@@ -1,20 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CREW_LABELS, type FirstmateConfig } from "../shared/fleet";
-import { isClearableCrew, markCrewSeen, registerCrewSeen } from "./crew-seen";
+import { WORKER_LABELS, type ChiefOfStaffConfig } from "../shared/roster";
+import { isClearableWorker, markWorkerSeen, registerWorkerSeen } from "./worker-seen";
 import type { PaseoAgent, PaseoApi } from "./host-types";
 
-const MATE = "020789e4-a3ca-4b30-894e-f5b3af46818f";
-const CREW = { [CREW_LABELS.role]: CREW_LABELS.crewRole, "paseo.parent-agent-id": MATE };
+const CHIEF = "020789e4-a3ca-4b30-894e-f5b3af46818f";
+const TEAM = { [WORKER_LABELS.role]: WORKER_LABELS.workerRole, "paseo.parent-agent-id": CHIEF };
 const FINISHED_AT = "2026-09-25T00:50:28.202Z";
 const LATER = new Date("2026-09-25T01:29:30.000Z");
 
-/** A crewmate as the daemon reported 5bd93f94 after its finish note reached the first mate. */
+/** A worker as the daemon reported 5bd93f94 after its finish note reached the chief of staff. */
 function agent(overrides: Partial<PaseoAgent> = {}): PaseoAgent {
   return {
     id: "5bd93f94-ac32-4e02-93c0-670b98bf563e",
     status: "idle",
-    labels: { ...CREW, [CREW_LABELS.task]: "fix-cafe-scan-description" },
+    labels: { ...TEAM, [WORKER_LABELS.task]: "fix-cafe-scan-description" },
     requiresAttention: true,
     attentionReason: "finished",
     attentionTimestamp: FINISHED_AT,
@@ -38,59 +38,59 @@ function fakePaseo(agents: readonly PaseoAgent[]): PaseoApi {
   } as unknown as PaseoApi;
 }
 
-describe("isClearableCrew", () => {
-  it("clears a crewmate of this first mate whose only flag is a finish from before the turn", () => {
-    expect(isClearableCrew(agent(), MATE, LATER)).toBe(true);
-    expect(isClearableCrew(agent(), MATE, new Date(FINISHED_AT))).toBe(true);
+describe("isClearableWorker", () => {
+  it("clears a worker of this chief of staff whose only flag is a finish from before the turn", () => {
+    expect(isClearableWorker(agent(), CHIEF, LATER)).toBe(true);
+    expect(isClearableWorker(agent(), CHIEF, new Date(FINISHED_AT))).toBe(true);
   });
 
-  it("never touches an agent that is not this first mate's crew", () => {
-    expect(isClearableCrew(agent({ labels: {} }), MATE, LATER)).toBe(false);
-    expect(isClearableCrew(agent({ labels: { ...CREW, [CREW_LABELS.role]: CREW_LABELS.mateRole } }), MATE, LATER)).toBe(
+  it("never touches an agent that is not this chief of staff's team", () => {
+    expect(isClearableWorker(agent({ labels: {} }), CHIEF, LATER)).toBe(false);
+    expect(isClearableWorker(agent({ labels: { ...TEAM, [WORKER_LABELS.role]: WORKER_LABELS.chiefRole } }), CHIEF, LATER)).toBe(
       false,
     );
-    expect(isClearableCrew(agent({ labels: { [CREW_LABELS.role]: CREW_LABELS.crewRole } }), MATE, LATER)).toBe(false);
-    expect(isClearableCrew(agent(), "another-mate", LATER)).toBe(false);
+    expect(isClearableWorker(agent({ labels: { [WORKER_LABELS.role]: WORKER_LABELS.workerRole } }), CHIEF, LATER)).toBe(false);
+    expect(isClearableWorker(agent(), "another-chief", LATER)).toBe(false);
   });
 
   it("waits for a turn that started after the finish", () => {
-    expect(isClearableCrew(agent(), MATE, new Date("2026-09-25T00:50:28.000Z"))).toBe(false);
-    expect(isClearableCrew(agent({ attentionTimestamp: null }), MATE, LATER)).toBe(false);
+    expect(isClearableWorker(agent(), CHIEF, new Date("2026-09-25T00:50:28.000Z"))).toBe(false);
+    expect(isClearableWorker(agent({ attentionTimestamp: null }), CHIEF, LATER)).toBe(false);
   });
 
-  it("leaves what the captain still has to see", () => {
+  it("leaves what the principal still has to see", () => {
     const permission = { pendingPermissions: [{ id: "p" }] as PaseoAgent["pendingPermissions"] };
-    expect(isClearableCrew(agent(permission), MATE, LATER)).toBe(false);
-    expect(isClearableCrew(agent({ attentionReason: "permission" }), MATE, LATER)).toBe(false);
-    expect(isClearableCrew(agent({ attentionReason: "error" }), MATE, LATER)).toBe(false);
-    expect(isClearableCrew(agent({ status: "error" }), MATE, LATER)).toBe(false);
-    expect(isClearableCrew(agent({ status: "running" }), MATE, LATER)).toBe(false);
-    expect(isClearableCrew(agent({ requiresAttention: false }), MATE, LATER)).toBe(false);
+    expect(isClearableWorker(agent(permission), CHIEF, LATER)).toBe(false);
+    expect(isClearableWorker(agent({ attentionReason: "permission" }), CHIEF, LATER)).toBe(false);
+    expect(isClearableWorker(agent({ attentionReason: "error" }), CHIEF, LATER)).toBe(false);
+    expect(isClearableWorker(agent({ status: "error" }), CHIEF, LATER)).toBe(false);
+    expect(isClearableWorker(agent({ status: "running" }), CHIEF, LATER)).toBe(false);
+    expect(isClearableWorker(agent({ requiresAttention: false }), CHIEF, LATER)).toBe(false);
   });
 });
 
-describe("markCrewSeen", () => {
-  it("clears only the crewmates that qualify, and survives a failure", async () => {
+describe("markWorkerSeen", () => {
+  it("clears only the workers that qualify, and survives a failure", async () => {
     const paseo = fakePaseo([
-      agent({ id: "crew-1" }),
-      agent({ id: "crew-2", attentionReason: "permission" }),
+      agent({ id: "team-1" }),
+      agent({ id: "team-2", attentionReason: "permission" }),
       agent({ id: "other", labels: {} }),
-      agent({ id: "crew-3" }),
+      agent({ id: "team-3" }),
     ]);
     const clear = vi.fn(async function clear(agentId: string): Promise<void> {
-      if (agentId === "crew-3") throw new Error("The daemon did not answer clear_agent_attention within 10 seconds.");
+      if (agentId === "team-3") throw new Error("The daemon did not answer clear_agent_attention within 10 seconds.");
     });
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const cleared = await markCrewSeen(paseo, MATE, LATER, clear);
+    const cleared = await markWorkerSeen(paseo, CHIEF, LATER, clear);
 
-    expect(cleared).toEqual(["crew-1"]);
-    expect(clear.mock.calls.map((call) => call[0])).toEqual(["crew-1", "crew-3"]);
+    expect(cleared).toEqual(["team-1"]);
+    expect(clear.mock.calls.map((call) => call[0])).toEqual(["team-1", "team-3"]);
     expect(error).toHaveBeenCalledTimes(1);
     error.mockRestore();
   });
 
-  it("does not throw when the crew cannot be listed", async () => {
+  it("does not throw when the team cannot be listed", async () => {
     const paseo = {
       agents: {
         async list() {
@@ -99,12 +99,12 @@ describe("markCrewSeen", () => {
       },
     } as unknown as PaseoApi;
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    await expect(markCrewSeen(paseo, MATE, LATER, vi.fn())).resolves.toEqual([]);
+    await expect(markWorkerSeen(paseo, CHIEF, LATER, vi.fn())).resolves.toEqual([]);
     error.mockRestore();
   });
 });
 
-describe("registerCrewSeen", () => {
+describe("registerWorkerSeen", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -126,10 +126,10 @@ describe("registerCrewSeen", () => {
     const paseo = fakePaseo(agents);
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     let clock = LATER;
-    const unregister = registerCrewSeen(
-      server as unknown as Parameters<typeof registerCrewSeen>[0],
+    const unregister = registerWorkerSeen(
+      server as unknown as Parameters<typeof registerWorkerSeen>[0],
       async function readConfig() {
-        return { mateAgentId: MATE } as FirstmateConfig;
+        return { chiefAgentId: CHIEF } as ChiefOfStaffConfig;
       },
       clear,
       () => clock,
@@ -149,46 +149,46 @@ describe("registerCrewSeen", () => {
     return { clear, start, end, log, handlers, unregister };
   }
 
-  it("clears a crewmate whose finish note never reached the timeline once a later first-mate turn completes", async () => {
+  it("clears a worker whose finish note never reached the timeline once a later chief-of-staff turn completes", async () => {
     const { clear, start, end, log } = setup();
-    await start(MATE, LATER);
-    await end(MATE, "completed");
+    await start(CHIEF, LATER);
+    await end(CHIEF, "completed");
     expect(clear.mock.calls.map((call) => call[0])).toEqual(["5bd93f94-ac32-4e02-93c0-670b98bf563e"]);
-    expect(log).toHaveBeenCalledWith("[firstmate] cleared 1 crewmates the first mate has read about");
+    expect(log).toHaveBeenCalledWith("[chief-of-staff] cleared 1 workers the chief of staff has read about");
   });
 
-  it("leaves a crewmate that finished during the turn for the next one", async () => {
+  it("leaves a worker that finished during the turn for the next one", async () => {
     const { clear, start, end } = setup();
-    await start(MATE, new Date("2026-09-25T00:50:00.000Z"));
-    await end(MATE, "completed");
+    await start(CHIEF, new Date("2026-09-25T00:50:00.000Z"));
+    await end(CHIEF, "completed");
     expect(clear).not.toHaveBeenCalled();
-    await start(MATE, LATER);
-    await end(MATE, "completed");
+    await start(CHIEF, LATER);
+    await end(CHIEF, "completed");
     expect(clear).toHaveBeenCalledTimes(1);
   });
 
   it("waits for a completed turn when one is cancelled or fails", async () => {
     const { clear, start, end } = setup();
-    await start(MATE, LATER);
-    await end(MATE, "canceled");
-    await start(MATE, LATER);
-    await end(MATE, "failed");
+    await start(CHIEF, LATER);
+    await end(CHIEF, "canceled");
+    await start(CHIEF, LATER);
+    await end(CHIEF, "failed");
     expect(clear).not.toHaveBeenCalled();
-    await start(MATE, LATER);
-    await end(MATE, "completed");
+    await start(CHIEF, LATER);
+    await end(CHIEF, "completed");
     expect(clear).toHaveBeenCalledTimes(1);
   });
 
   it("skips a turn whose start it did not see, as after a reload", async () => {
     const { clear, end } = setup();
-    await end(MATE, "completed");
+    await end(CHIEF, "completed");
     expect(clear).not.toHaveBeenCalled();
   });
 
-  it("ignores any agent but the first mate", async () => {
+  it("ignores any agent but the chief of staff", async () => {
     const { clear, start, end } = setup();
-    await start("crew-2", LATER);
-    await end("crew-2", "completed");
+    await start("team-2", LATER);
+    await end("team-2", "completed");
     expect(clear).not.toHaveBeenCalled();
   });
 

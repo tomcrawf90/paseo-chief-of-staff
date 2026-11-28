@@ -1,118 +1,118 @@
 import type { PluginClientContext, PluginWorkspaceCommandContext } from "@getpaseo/plugin/client";
 
-import { FleetSurface, bindSettingsOpener } from "./client/fleet";
+import { RosterSurface, bindSettingsOpener } from "./client/roster";
 import { AgentPanel, WorkspacePanel } from "./client/panels";
-import { FLEET_SCREEN_ID } from "./client/screen";
+import { ROSTER_SCREEN_ID } from "./client/screen";
 import { SettingsScreen } from "./client/settings-screen";
-import { FleetSidebarItem } from "./client/sidebar";
-import { askMate, askMateCommand, type MateCommand } from "./shared/fleet";
+import { RosterSidebarItem } from "./client/sidebar";
+import { askChief, askChiefCommand, type ChiefCommand } from "./shared/roster";
 
 type CommandRpc = PluginWorkspaceCommandContext["rpc"];
 
 /**
- * Every command goes to the first mate, never to a crewmate: it owns intake,
- * and the captain has one person to talk to. An async function rather than an
+ * Every command goes to the chief of staff, never to a worker: it owns intake,
+ * and the principal has one person to talk to. An async function rather than an
  * async arrow — Hermes evaluates an async arrow in an eval'd bundle to
  * `undefined`.
  */
-async function tellFirstMate(rpc: CommandRpc, text: string): Promise<void> {
-  if (text.trim() === "") throw new Error("Say something to the first mate: /fm <message>");
-  await rpc(askMate, { text });
+async function tellChief(rpc: CommandRpc, text: string): Promise<void> {
+  if (text.trim() === "") throw new Error("Say something to the chief of staff: /cos <message>");
+  await rpc(askChief, { text });
 }
 
-/** Bearings or Ahoy, worded by the daemon from its templates; `args` is what followed the command. */
-async function askFirstMate(rpc: CommandRpc, command: MateCommand, args: string): Promise<void> {
-  await rpc(askMateCommand, { command, args });
+/** Status or Recap, worded by the daemon from its templates; `args` is what followed the command. */
+async function requestFromChief(rpc: CommandRpc, command: ChiefCommand, args: string): Promise<void> {
+  await rpc(askChiefCommand, { command, args });
 }
 
 export default function contribute(client: PluginClientContext) {
-  client.addScreen({ id: FLEET_SCREEN_ID, title: "FirstMate", Component: FleetSurface });
+  client.addScreen({ id: ROSTER_SCREEN_ID, title: "Chief of Staff", Component: RosterSurface });
   // The board's gear. A surface is given no way to open a settings screen, so
   // the capability is lent to it from here.
   bindSettingsOpener((id) => {
     client.openSettings(id);
   });
-  client.addSidebarHeaderItem({ id: FLEET_SCREEN_ID, title: "FirstMate", Component: FleetSidebarItem });
-  client.addSettingsScreen({ id: "firstmate", title: "FirstMate", icon: "Ship", Component: SettingsScreen });
+  client.addSidebarHeaderItem({ id: ROSTER_SCREEN_ID, title: "Chief of Staff", Component: RosterSidebarItem });
+  client.addSettingsScreen({ id: "chief-of-staff", title: "Chief of Staff", icon: "Briefcase", Component: SettingsScreen });
 
   client.addWorkspacePanel({
-    id: "firstmate-workspace",
-    title: "FirstMate",
-    icon: "Ship",
+    id: "chief-of-staff-workspace",
+    title: "Chief of Staff",
+    icon: "Briefcase",
     context: "workspace",
     locations: ["workspace", "explorer"],
     Component: WorkspacePanel,
   });
   client.addWorkspacePanel({
-    id: "firstmate-agent",
-    title: "FirstMate",
-    icon: "Ship",
+    id: "chief-of-staff-agent",
+    title: "Chief of Staff",
+    icon: "Briefcase",
     context: "agent",
     locations: ["workspace", "explorer"],
     Component: AgentPanel,
   });
 
   client.addCommandCenterItem({
-    id: "open-fleet",
-    title: "Open FirstMate",
-    icon: "Ship",
-    keywords: ["firstmate", "first mate", "fleet", "crew", "captain", "board"],
+    id: "open-roster",
+    title: "Open Chief of Staff",
+    icon: "Briefcase",
+    keywords: ["chief of staff", "cos", "team", "workers", "board"],
     context: "global",
     onSelect({ openScreen }) {
-      openScreen({ screenId: FLEET_SCREEN_ID });
+      openScreen({ screenId: ROSTER_SCREEN_ID });
     },
   });
   client.addCommandCenterItem({
-    id: "bearings",
-    title: "FirstMate: bearings",
-    icon: "Compass",
-    keywords: ["firstmate", "bearings", "status", "catch up", "digest"],
+    id: "status",
+    title: "Chief of Staff: status",
+    icon: "Gauge",
+    keywords: ["chief of staff", "cos", "status", "catch up", "digest"],
     context: "global",
     onSelect({ rpc, openScreen }) {
-      openScreen({ screenId: FLEET_SCREEN_ID });
-      void rpc(askMateCommand, { command: "bearings", args: "" }).catch((caught: unknown) => {
-        console.warn("[firstmate] bearings could not be asked for:", caught);
+      openScreen({ screenId: ROSTER_SCREEN_ID });
+      void rpc(askChiefCommand, { command: "status", args: "" }).catch((caught: unknown) => {
+        console.warn("[chief-of-staff] status could not be asked for:", caught);
       });
     },
   });
   client.addCommandCenterItem({
     id: "settings",
-    title: "FirstMate settings",
+    title: "Chief of Staff settings",
     icon: "Settings",
-    keywords: ["firstmate", "first mate", "home", "crew model", "agent tools"],
+    keywords: ["chief of staff", "cos", "home", "worker model", "agent tools"],
     context: "global",
     onSelect({ openSettings }) {
-      openSettings("firstmate");
+      openSettings("chief-of-staff");
     },
   });
 
   client.addSlashCommand({
-    name: "fm",
-    description: "Tell the first mate",
+    name: "cos",
+    description: "Tell the chief of staff",
     argumentHint: "<message>",
     context: "workspace",
     onSubmit({ args, rpc }) {
-      return tellFirstMate(rpc, args);
+      return tellChief(rpc, args);
     },
   });
   client.addSlashCommand({
-    name: "bearings",
-    description: "FirstMate: where everything stands",
+    name: "cos-status",
+    description: "Chief of Staff: where everything stands",
     argumentHint: "[file] [include PRs]",
     context: "workspace",
     onSubmit({ args, rpc, openScreen }) {
-      openScreen({ screenId: FLEET_SCREEN_ID });
-      return askFirstMate(rpc, "bearings", args);
+      openScreen({ screenId: ROSTER_SCREEN_ID });
+      return requestFromChief(rpc, "status", args);
     },
   });
   client.addSlashCommand({
-    name: "ahoy",
-    description: "FirstMate: what happened, and what needs your call",
+    name: "cos-recap",
+    description: "Chief of Staff: what happened, and what needs your call",
     argumentHint: "",
     context: "workspace",
     onSubmit({ args, rpc, openScreen }) {
-      openScreen({ screenId: FLEET_SCREEN_ID });
-      return askFirstMate(rpc, "ahoy", args);
+      openScreen({ screenId: ROSTER_SCREEN_ID });
+      return requestFromChief(rpc, "recap", args);
     },
   });
 

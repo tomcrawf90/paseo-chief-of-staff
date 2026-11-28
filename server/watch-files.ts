@@ -9,12 +9,12 @@
  * fails any of that is still listed, as invalid with the reason, and never run.
  *
  * **The plugin's own watches** (`BUILT_IN_WATCHES`) start as their namesakes in `templates/watches/`,
- * and follow the plugin until the captain edits them — the way `data/charter.md` does
- * (`charter-file.ts`). Each carries a `firstmate-watch <fingerprint>` line recording the version it
+ * and follow the plugin until the principal edits them — the way `data/charter.md` does
+ * (`charter-file.ts`). Each carries a `chief-of-staff-watch <fingerprint>` line recording the version it
  * was copied from:
  *
  * - **Untouched** — the copy still matches its fingerprint, so a new plugin version replaces it.
- * - **Edited** — the captain's copy is kept as it is. When the plugin's version has moved on, the
+ * - **Edited** — the principal's copy is kept as it is. When the plugin's version has moved on, the
  *   board says so; deleting the file takes the new one.
  * - **Missing** — written again. Switching a watch off on the board is how it is kept quiet.
  */
@@ -22,7 +22,7 @@ import { createHash } from "node:crypto";
 import { chmod, mkdir, open, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { WATCHES_DIR } from "../shared/fleet";
+import { WATCHES_DIR } from "../shared/roster";
 import { parseSchedule, type Schedule } from "./watch-schedule";
 import { TEMPLATES, fill, readTemplate, type TemplatePath } from "./templates";
 
@@ -130,11 +130,11 @@ export async function listWatches(home: string): Promise<WatchFile[]> {
 // The plugin's own watches
 // ---------------------------------------------------------------------------
 
-const MARK = /firstmate-watch ([0-9a-f]{16}|\{\{fingerprint\}\})/;
+const MARK = /chief-of-staff-watch ([0-9a-f]{16}|\{\{fingerprint\}\})/;
 
 /** The script's fingerprint: its text with the fingerprint itself left out. */
 export function watchFingerprint(text: string): string {
-  const neutral = text.replace(/\r\n?/g, "\n").replace(MARK, "firstmate-watch");
+  const neutral = text.replace(/\r\n?/g, "\n").replace(MARK, "chief-of-staff-watch");
   return createHash("sha256").update(neutral).digest("hex").slice(0, 16);
 }
 

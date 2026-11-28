@@ -1,18 +1,18 @@
 /**
- * The first mate's home as files, for the panel's file view.
+ * The chief of staff's home as files, for the panel's file view.
  *
  * Every path is relative to the home and is checked twice: lexically (no
  * absolute paths, nothing that normalizes above the home) and on disk, by
  * resolving symlinks and requiring the result to still be inside the home's
- * own real path. The second check is what stops a link the first mate — or a
+ * own real path. The second check is what stops a link the chief of staff — or a
  * clone under `projects/` — happens to contain from opening the rest of the
  * disk.
  *
  * Writes carry the modification time the editor opened the file at, because
- * the first mate writes these same files; a save over a newer version is
+ * the chief of staff writes these same files; a save over a newer version is
  * refused unless forced, checked both before the new content is staged and
  * again just before it replaces the file. Each write goes to a temporary file
- * that is then renamed, so a crash never leaves half a file for the first mate
+ * that is then renamed, so a crash never leaves half a file for the chief of staff
  * to read; it takes the replaced file's mode first, so an executable stays
  * executable.
  * Writes to one path run one at a time, so two saves opened at the same
@@ -123,7 +123,7 @@ export async function readTextFile(home: string, path: string) {
 }
 
 /**
- * A write refused because the file is no longer the version it was checked against: the first mate
+ * A write refused because the file is no longer the version it was checked against: the chief of staff
  * wrote it, deleted it or created it in between. Callers that can start over from the new version
  * tell it from other failures by its class.
  */
@@ -201,8 +201,8 @@ function checkVersion(rel: string, current: Current, input: { expectedModifiedMs
   if (input.expectedModifiedMs !== null && (current === null || Math.floor(current.mtimeMs) !== input.expectedModifiedMs)) {
     throw new FileChangedError(
       current === null
-        ? `"${rel}" was deleted since you opened it — the first mate may have removed it. Overwrite to write your version back.`
-        : `"${rel}" changed since you opened it — the first mate may have written it. Reload to see that version, or overwrite it with yours.`,
+        ? `"${rel}" was deleted since you opened it — the chief of staff may have removed it. Overwrite to write your version back.`
+        : `"${rel}" changed since you opened it — the chief of staff may have written it. Reload to see that version, or overwrite it with yours.`,
     );
   }
 }
@@ -210,7 +210,7 @@ function checkVersion(rel: string, current: Current, input: { expectedModifiedMs
 /**
  * Writes `content` to a temporary file beside `absolute` and renames it into place, running `check`
  * on the destination twice: before anything is written, and again once the temporary file is ready,
- * just before the rename. The second check is what catches the first mate writing while this one was
+ * just before the rename. The second check is what catches the chief of staff writing while this one was
  * staging. What it cannot catch is a write landing between that check and the rename — there is no
  * compare-and-swap rename to close it — so the window is a stat, or a read of a small file, wide.
  */
@@ -224,7 +224,7 @@ async function stageAndReplace(
   await check(current);
 
   await mkdir(dirname(absolute), { recursive: true });
-  const temporary = `${absolute}.firstmate-${randomUUID()}.tmp`;
+  const temporary = `${absolute}.chief-of-staff-${randomUUID()}.tmp`;
   try {
     await writeFile(temporary, content, "utf8");
     // The temporary file has the default mode; the one it replaces keeps its own, so a watch script
@@ -247,5 +247,5 @@ export async function requireHome(home: string): Promise<string> {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
-  throw new Error("The first mate's home does not exist yet. Launch the first mate, and it is created.");
+  throw new Error("The chief of staff's home does not exist yet. Launch the chief of staff, and it is created.");
 }

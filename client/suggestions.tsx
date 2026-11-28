@@ -1,7 +1,7 @@
 /**
- * The first mate's suggestions: one button per next step it wrote in
+ * The chief of staff's suggestions: one button per next step it wrote in
  * `data/suggestions.md`, each showing its label and the start of the words it
- * sends. Pressing one sends them to the first mate straight away; the caller
+ * sends. Pressing one sends them to the chief of staff straight away; the caller
  * does that and says so once it has gone. Each has a trash button beside it,
  * which takes that one line out of the file without sending anything.
  *
@@ -17,7 +17,7 @@ import { Icon } from "@getpaseo/plugin/client/react-native";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Pressable, Text, View } from "react-native";
 
-import type { Suggestion } from "../shared/fleet";
+import type { Suggestion } from "../shared/roster";
 import { chevronLabel, isCut, showsChevron } from "./suggestion-fold";
 import { suggestionRemovals } from "./suggestion-removals";
 import { FONT_SIZE } from "./type-scale";
@@ -77,11 +77,11 @@ export function SuggestionList({
 }: {
   suggestions: readonly Suggestion[];
   theme: PluginTheme;
-  /** A message is already on its way to the first mate. */
+  /** A message is already on its way to the chief of staff. */
   disabled: boolean;
-  /** Sends the prompt to the first mate. */
+  /** Sends the prompt to the chief of staff. */
   onPick: (prompt: string) => void;
-  /** Takes the suggestion out of the first mate's file; settles once the board has the new list. */
+  /** Takes the suggestion out of the chief of staff's file; settles once the board has the new list. */
   onRemove: (suggestion: Suggestion) => Promise<void>;
 }) {
   /** Suggestions whose removal is on its way, kept across this list's unmounts; see `./suggestion-removals`. */
@@ -141,7 +141,7 @@ function SuggestionCard({
         {/* The chevron and the trash are the send button's siblings, not its children, so neither presses it. */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`${suggestion.label}: send "${suggestion.prompt}" to the first mate`}
+          accessibilityLabel={`${suggestion.label}: send "${suggestion.prompt}" to the chief of staff`}
           accessibilityState={{ disabled: disabled || busy }}
           disabled={disabled || busy}
           style={styles.button}

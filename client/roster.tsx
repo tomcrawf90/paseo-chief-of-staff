@@ -1,19 +1,19 @@
 /**
- * The FirstMate surface: the board of the first mate's crew, with the first
- * mate's quick actions above it. The conversation with the first mate happens
+ * The Chief of Staff surface: the board of the chief of staff's team, with the first
+ * chief's quick actions above it. The conversation with the chief of staff happens
  * in Paseo itself; the header's open button goes there.
  *
- * Everything on it comes from one RPC, `firstmate.fleet.load`, polled at the
+ * Everything on it comes from one RPC, `chief-of-staff.roster.load`, polled at the
  * interval in the display settings and refetched right after any action.
  *
- * The first mate's suggestions are buttons that send their words to it: a
- * card beside the crew's columns on a wide layout, a tab of their own on a
+ * The chief of staff's suggestions are buttons that send their words to it: a
+ * card beside the team's columns on a wide layout, a tab of their own on a
  * phone, and nowhere at all while it has none. The home's
  * watch scripts are a card after the columns, and on a phone the foot of the
- * Crew tab: they are looked at now and then, not acted on, so they get no tab.
+ * Team tab: they are looked at now and then, not acted on, so they get no tab.
  *
- * A surface is unmounted whenever the captain opens a workspace, so the last
- * fleet, the compact tab and the crewmate being watched live in module scope
+ * A surface is unmounted whenever the principal opens a workspace, so the last
+ * roster, the compact tab and the worker being watched live in module scope
  * and the board comes back drawn rather than empty.
  */
 import type { PluginScreenProps } from "@getpaseo/plugin/client";
@@ -27,33 +27,33 @@ import {
   acknowledgeCharter,
   compareCharter,
   enableAgentTools,
-  loadFleet,
+  loadRoster,
   removeSuggestion,
   type ColumnId,
-  type Fleet,
+  type Roster,
   type Suggestion,
-} from "../shared/fleet";
+} from "../shared/roster";
 import { displaySettings, type DisplaySettings } from "../shared/settings";
 import { Board } from "./board";
 import { FilesView, type FilesRequest } from "./files";
-import { CrewmateView } from "./crewmate";
+import { WorkerView } from "./worker";
 import { agentStatusLabel, agentStatusTone, groupCards, orderedColumns, shortPath } from "./format";
 import { LaunchPanel } from "./launch";
-import { MateBar } from "./mate-bar";
-import { useMateSender } from "./mate-send";
-import type { MateAsk } from "./card-answer";
+import { ChiefBar } from "./chief-bar";
+import { useChiefSender } from "./chief-send";
+import type { ChiefAsk } from "./card-answer";
 import { SuggestionList } from "./suggestions";
 import { Banner, Chip, IconButton, Segmented, errorText } from "./ui";
 import { FONT_SIZE } from "./type-scale";
 
-export const FLEET_QUERY_KEY = ["firstmate", "fleet"] as const;
+export const ROSTER_QUERY_KEY = ["chief-of-staff", "roster"] as const;
 
-let cachedFleet: Fleet | null = null;
+let cachedRoster: Roster | null = null;
 type Tab = "suggestions" | "board" | "files";
 let cachedTab: Tab = "board";
-/** What the screen shows on a wide layout: the crew, or the home's files. */
+/** What the screen shows on a wide layout: the team, or the home's files. */
 let cachedRightPane: "board" | "files" = "board";
-/** The crewmate shown in the board's place — card and transcript — by agent id. */
+/** The worker shown in the board's place — card and transcript — by agent id. */
 let cachedWatching: string | null = null;
 
 /**
@@ -70,25 +70,25 @@ const DEFAULT_DISPLAY: DisplaySettings = displaySettings.schema.parse({});
 const SAVE_DELAY_MS = 400;
 
 /**
- * The fleet query, shared by the screen, the workspace panels and the sidebar item so they poll once
+ * The roster query, shared by the screen, the workspace panels and the sidebar item so they poll once
  * between them.
  */
-export function useFleet(pollSeconds: number) {
-  const load = useRpc(loadFleet);
+export function useRoster(pollSeconds: number) {
+  const load = useRpc(loadRoster);
   return useQuery({
-    queryKey: FLEET_QUERY_KEY,
+    queryKey: ROSTER_QUERY_KEY,
     queryFn: function () {
-      return load({}).then((fleet) => {
-        cachedFleet = fleet;
-        return fleet;
+      return load({}).then((roster) => {
+        cachedRoster = roster;
+        return roster;
       });
     },
     refetchInterval: pollSeconds * 1000,
-    ...(cachedFleet === null ? {} : { placeholderData: cachedFleet }),
+    ...(cachedRoster === null ? {} : { placeholderData: cachedRoster }),
   });
 }
 
-export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
+export function RosterSurface({ theme, layout, navigation }: PluginScreenProps) {
   const compact = layout.compact;
   const enable = useRpc(enableAgentTools);
   const compareCharters = useRpc(compareCharter);
@@ -110,16 +110,16 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
   /** A file the Files view should open; not kept across a remount, or it would open again on return. */
   const [filesRequest, setFilesRequest] = useState<FilesRequest | null>(null);
 
-  const fleet = useFleet(values.pollSeconds);
-  const data = fleet.data ?? null;
+  const roster = useRoster(values.pollSeconds);
+  const data = roster.data ?? null;
 
   const refresh = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: FLEET_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: ROSTER_QUERY_KEY });
   }, [queryClient]);
 
   const suggestionCount = data?.suggestions.length ?? 0;
   /**
-   * The Suggestions tab goes when the first mate clears its list, and the crew
+   * The Suggestions tab goes when the chief of staff clears its list, and the team
    * shows in its place, now and the next time the surface mounts.
    */
   const shownTab: Tab = tab === "suggestions" && suggestionCount === 0 ? "board" : tab;
@@ -151,7 +151,7 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
         pending.current = { ...patch, ...pending.current };
         saveTimer.current = setTimeout(() => flush(1), SAVE_DELAY_MS);
       } else {
-        console.warn("[firstmate] could not save the board layout:", displayRef.current.saveError);
+        console.warn("[chief-of-staff] could not save the board layout:", displayRef.current.saveError);
       }
     });
   }
@@ -176,14 +176,14 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
   }, [display]);
 
   function setTab(next: Tab): void {
-    // As with the wide layout's Crew switch: pressing Crew again goes back to the board.
+    // As with the wide layout's Team switch: pressing Team again goes back to the board.
     if (next === "board" && tab === "board") setWatching(null);
     cachedTab = next;
     setTabState(next);
   }
 
   function setRightPane(next: "board" | "files"): void {
-    // Choosing Crew while it is already showing is the way back from a watched crewmate to the board.
+    // Choosing Team while it is already showing is the way back from a watched worker to the board.
     if (next === "board" && rightPane === "board") setWatching(null);
     cachedRightPane = next;
     setRightPaneState(next);
@@ -239,37 +239,37 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
     };
   }, [theme, compact]);
 
-  const mate = data?.mate ?? null;
-  /** One message to the first mate at a time, shared with the quick actions and the panels. */
-  const mateSender = useMateSender(mate?.id ?? "");
+  const chief = data?.chief ?? null;
+  /** One message to the chief of staff at a time, shared with the quick actions and the panels. */
+  const chiefSender = useChiefSender(chief?.id ?? "");
 
-  const openMate =
-    mate === null || navigation === undefined ? null : () => navigation.openAgent({ agentId: mate.id });
+  const openChief =
+    chief === null || navigation === undefined ? null : () => navigation.openAgent({ agentId: chief.id });
 
   /**
    * A suggestion, a card's action or a held card's answer is sent to the first
-   * mate at once, and a toast says so once the daemon has it; the reply is in
+   * chief at once, and a toast says so once the daemon has it; the reply is in
    * Paseo. While a message is on its way the buttons are disabled, and a press
    * that still gets through is refused by the sender, so a double press sends once.
    */
-  function tellMate(text: string, onFailure?: () => void, onSent?: () => void): boolean {
-    if (mate === null) return false;
-    return mateSender.send(text, onFailure, () => {
-      toast.show("Sent to the first mate.", { variant: "success" });
+  function tellChief(text: string, onFailure?: () => void, onSent?: () => void): boolean {
+    if (chief === null) return false;
+    return chiefSender.send(text, onFailure, () => {
+      toast.show("Sent to the chief of staff.", { variant: "success" });
       onSent?.();
     });
   }
-  const toMate: MateAsk = { sending: mateSender.sending, send: tellMate };
+  const toChief: ChiefAsk = { sending: chiefSender.sending, send: tellChief };
 
   /**
-   * A suggestion's trash: the daemon records it as dismissed and its line leaves the first mate's file,
+   * A suggestion's trash: the daemon records it as dismissed and its line leaves the chief of staff's file,
    * and the board takes the list the daemon answers with at once rather than waiting for the next load.
    * Pressing a suggestion (`suggest`) never comes here, so sending one never dismisses it.
    */
   function dismissSuggestion(suggestion: Suggestion): Promise<void> {
     return removeSuggestions(suggestion)
       .then((result) => {
-        queryClient.setQueryData<Fleet>(FLEET_QUERY_KEY, (current) =>
+        queryClient.setQueryData<Roster>(ROSTER_QUERY_KEY, (current) =>
           current === undefined ? current : { ...current, suggestions: result.suggestions },
         );
         refresh();
@@ -286,9 +286,9 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
       .then((result) => {
         toast.show(
           result.agentTools
-            ? mate === null
+            ? chief === null
               ? "Agent tools are on."
-              : "Agent tools are on. The first mate gets them the next time its session starts — reload it from its tab."
+              : "Agent tools are on. The chief of staff gets them the next time its session starts — reload it from its tab."
             : "The daemon did not keep the change.",
           { variant: result.agentTools ? "success" : "warning" },
         );
@@ -305,7 +305,7 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
     setFilesRequest({ path, at: Date.now() });
   }
 
-  /** Puts the plugin's current charter beside the captain's and opens it in the Files view. */
+  /** Puts the plugin's current charter beside the principal's and opens it in the Files view. */
   function compareCharterFiles(): void {
     setCharterBusy(true);
     compareCharters({})
@@ -332,8 +332,8 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
   }
 
   const banners: ReactNode[] = [];
-  if (fleet.error !== null) {
-    banners.push(<Banner key="error" theme={theme} tone="danger" text={errorText(fleet.error)} />);
+  if (roster.error !== null) {
+    banners.push(<Banner key="error" theme={theme} tone="danger" text={errorText(roster.error)} />);
   }
   if (data?.agentTools === false) {
     banners.push(
@@ -341,40 +341,40 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
         key="tools"
         theme={theme}
         tone="warning"
-        text="The first mate starts its crew and hears back from it through Paseo's agent tools, and this daemon does not give agents those tools."
+        text="The chief of staff starts its team and hears back from it through Paseo's agent tools, and this daemon does not give agents those tools."
         action={{ label: enabling ? "Turning on…" : "Turn them on", icon: "Wrench", onPress: turnOnTools, disabled: enabling }}
       />,
     );
   }
-  if (data?.mateMissing === true) {
+  if (data?.chiefMissing === true) {
     banners.push(
       <Banner
         key="missing"
         theme={theme}
         tone="info"
-        text="The first mate you had is gone — archived or deleted. Launch a new one; its records are still in its home."
+        text="The chief of staff you had is gone — archived or deleted. Launch a new one; its records are still in its home."
       />,
     );
   }
-  if (mate !== null && data !== null && !data.mateInHome) {
+  if (chief !== null && data !== null && !data.chiefInHome) {
     banners.push(
       <Banner
         key="cwd"
         theme={theme}
         tone="warning"
-        text={`The first mate works in ${shortPath(mate.cwd, 60)}, not in its home, so it has not read its charter there.`}
+        text={`The chief of staff works in ${shortPath(chief.cwd, 60)}, not in its home, so it has not read its charter there.`}
       />,
     );
   }
   // The question itself is answered in Paseo, where the conversation is.
-  if (mate !== null && mate.pendingPermissions > 0) {
+  if (chief !== null && chief.pendingPermissions > 0) {
     banners.push(
       <Banner
         key="permission"
         theme={theme}
         tone="warning"
-        text="The first mate is waiting for your answer."
-        {...(openMate === null ? {} : { action: { label: "Answer in Paseo", icon: "ExternalLink", onPress: openMate } })}
+        text="The chief of staff is waiting for your answer."
+        {...(openChief === null ? {} : { action: { label: "Answer in Paseo", icon: "ExternalLink", onPress: openChief } })}
       />,
     );
   }
@@ -384,7 +384,7 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
         key="charter"
         theme={theme}
         tone="info"
-        text="FirstMate's own charter has changed since you edited yours in data/charter.md. Compare them, bring over what you want, then press Done."
+        text="Chief of Staff's own charter has changed since you edited yours in data/charter.md. Compare them, bring over what you want, then press Done."
         actions={[
           { label: "Compare", icon: "FileDiff", onPress: compareCharterFiles, disabled: charterBusy },
           { label: "Done", icon: "Check", onPress: acknowledgeCharterChange, disabled: charterBusy },
@@ -399,35 +399,35 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
   const header = (
     <View style={styles.header}>
       <View style={styles.headerRow}>
-        <Icon name="Ship" size={compact ? 16 : 18} color={theme.colors.foreground} />
-        <Text style={styles.title}>FirstMate</Text>
-        {mate === null ? null : (
-          <Chip theme={theme} text={`First mate · ${agentStatusLabel(mate)}`} color={agentStatusTone(theme, mate)} />
+        <Icon name="Briefcase" size={compact ? 16 : 18} color={theme.colors.foreground} />
+        <Text style={styles.title}>Chief of Staff</Text>
+        {chief === null ? null : (
+          <Chip theme={theme} text={`Chief of staff · ${agentStatusLabel(chief)}`} color={agentStatusTone(theme, chief)} />
         )}
         <View style={styles.spacer} />
-        {!compact && mate !== null && data !== null ? (
+        {!compact && chief !== null && data !== null ? (
           <Segmented
             theme={theme}
             value={rightPane}
             options={[
-              { value: "board", label: `Crew (${data.cards.length})` },
+              { value: "board", label: `Team (${data.cards.length})` },
               { value: "files", label: "Files" },
             ]}
             onChange={setRightPane}
           />
         ) : null}
-        {openMate === null ? null : (
-          <IconButton icon="ExternalLink" label="Open the first mate in Paseo" theme={theme} onPress={openMate} />
+        {openChief === null ? null : (
+          <IconButton icon="ExternalLink" label="Open the chief of staff in Paseo" theme={theme} onPress={openChief} />
         )}
         <IconButton
           icon="RefreshCw"
-          label={fleet.isFetching ? "Refreshing" : "Refresh"}
+          label={roster.isFetching ? "Refreshing" : "Refresh"}
           theme={theme}
-          disabled={fleet.isFetching}
+          disabled={roster.isFetching}
           onPress={refresh}
         />
         {openSettings === null ? null : (
-          <IconButton icon="Settings" label="FirstMate settings" theme={theme} onPress={() => openSettings?.("firstmate")} />
+          <IconButton icon="Settings" label="Chief of Staff settings" theme={theme} onPress={() => openSettings?.("chief-of-staff")} />
         )}
       </View>
       {data === null ? null : (
@@ -449,12 +449,12 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
       <View style={styles.screen}>
         {header}
         {banners.length === 0 ? null : <View style={styles.banners}>{banners}</View>}
-        <Text style={styles.loading}>{fleet.error === null ? "Mustering the crew…" : ""}</Text>
+        <Text style={styles.loading}>{roster.error === null ? "Loading the team…" : ""}</Text>
       </View>
     );
   }
 
-  if (mate === null) {
+  if (chief === null) {
     return (
       <View style={styles.screen}>
         {header}
@@ -474,7 +474,7 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
       theme={theme}
       compact={compact}
       suggestions={data.suggestions}
-      toMate={toMate}
+      toChief={toChief}
       onRemoveSuggestion={dismissSuggestion}
       watches={data.watches}
       onOpenFile={openFile}
@@ -490,11 +490,11 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
       onReorder={(next: ColumnId[]) => save({ columnOrder: next })}
     />
   );
-  const crew =
+  const team =
     watching === null ? (
       board
     ) : (
-      <CrewmateView
+      <WorkerView
         key={watching}
         agentId={watching}
         card={data.cards.find((card) => card.agent?.id === watching) ?? null}
@@ -503,7 +503,7 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
         onBack={() => setWatching(null)}
         onOpen={navigation === undefined ? null : () => navigation.openAgent({ agentId: watching })}
         onChanged={refresh}
-        toMate={toMate}
+        toChief={toChief}
       />
     );
 
@@ -514,7 +514,7 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
       <View style={styles.screen}>
         {header}
         {banners.length === 0 ? null : <View style={styles.banners}>{banners}</View>}
-        <MateBar mate={mate} theme={theme} compact onChanged={refresh} />
+        <ChiefBar chief={chief} theme={theme} compact onChanged={refresh} />
         <View style={styles.tabs}>
           {tabs.map((id) => (
             <Pressable
@@ -528,7 +528,7 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
                 {id === "suggestions"
                     ? "Suggestions"
                     : id === "board"
-                      ? `Crew (${data.cards.length})`
+                      ? `Team (${data.cards.length})`
                       : "Files"}
               </Text>
             </Pressable>
@@ -540,13 +540,13 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
               <SuggestionList
                 suggestions={data.suggestions}
                 theme={theme}
-                disabled={mateSender.sending}
-                onPick={(prompt) => tellMate(prompt)}
+                disabled={chiefSender.sending}
+                onPick={(prompt) => tellChief(prompt)}
                 onRemove={dismissSuggestion}
               />
             </ScrollView>
           ) : shownTab === "board" ? (
-            crew
+            team
           ) : (
             <FilesView theme={theme} compact request={filesRequest} />
           )}
@@ -559,9 +559,9 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
     <View style={styles.screen}>
       {header}
       {banners.length === 0 ? null : <View style={styles.banners}>{banners}</View>}
-      <MateBar mate={mate} theme={theme} compact={false} onChanged={refresh} />
+      <ChiefBar chief={chief} theme={theme} compact={false} onChanged={refresh} />
       <View style={{ flex: 1, minHeight: 0 }}>
-        {rightPane === "board" ? crew : <FilesView theme={theme} compact={false} request={filesRequest} />}
+        {rightPane === "board" ? team : <FilesView theme={theme} compact={false} request={filesRequest} />}
       </View>
     </View>
   );

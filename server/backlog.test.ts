@@ -5,18 +5,18 @@ import { TEMPLATES, readTemplate } from "./templates";
 
 const SAMPLE = `# Backlog
 
-Some prose the first mate wrote, which is not an item.
+Some prose the chief of staff wrote, which is not an item.
 
 ## In flight
-- [ ] fix-flaky-login - Fix the flaky login test (project: web) (kind: ship) (mode: direct-PR) (agent: 3f2a9c) (since 2026-09-20)
+- [ ] fix-flaky-login - Fix the flaky login test (project: web) (kind: build) (mode: direct-PR) (agent: 3f2a9c) (since 2026-09-20)
 
 ## Queued
 - [ ] dark-mode - Add dark mode (project: web) blocked-by: fix-flaky-login
-- [ ] pick-db - Choose the database (kind: captain) (hold: Postgres or SQLite?)
+- [ ] pick-db - Choose the database (kind: decision) (hold: Postgres or SQLite?)
 
 ## Done
 - [x] fix-typo - Fix the typo https://github.com/you/web/pull/41 (merged 2026-09-21)
-- [x] scout-auth - Why logins time out data/scout-auth/report.md (done 2026-09-19)
+- [x] research-auth - Why logins time out data/research-auth/report.md (done 2026-09-19)
 `;
 
 describe("parseBacklog", () => {
@@ -26,28 +26,28 @@ describe("parseBacklog", () => {
       "queued:dark-mode",
       "queued:pick-db",
       "done:fix-typo",
-      "done:scout-auth",
+      "done:research-auth",
     ]);
   });
 
   it("keeps the fields the board draws and leaves the title clean", () => {
-    const [flight, dark, pick, typo, scout] = parseBacklog(SAMPLE);
+    const [flight, dark, pick, typo, research] = parseBacklog(SAMPLE);
     expect(flight).toMatchObject({
       title: "Fix the flaky login test",
       project: "web",
-      kind: "ship",
+      kind: "build",
       mode: "direct-PR",
       agentId: "3f2a9c",
       since: "2026-09-20",
     });
     expect(dark).toMatchObject({ title: "Add dark mode", blockedBy: "fix-flaky-login" });
-    expect(pick).toMatchObject({ kind: "captain", hold: "Postgres or SQLite?" });
+    expect(pick).toMatchObject({ kind: "decision", hold: "Postgres or SQLite?" });
     expect(typo).toMatchObject({
       title: "Fix the typo",
       url: "https://github.com/you/web/pull/41",
       outcome: "merged 2026-09-21",
     });
-    expect(scout).toMatchObject({ reportPath: "data/scout-auth/report.md", outcome: "done 2026-09-19" });
+    expect(research).toMatchObject({ reportPath: "data/research-auth/report.md", outcome: "done 2026-09-19" });
   });
 
   it("reads an In flight item's pull request and leaves the review head out of its title", () => {
@@ -100,12 +100,12 @@ describe("parseBacklog", () => {
   });
 
   it("drops an unclosed actions field and still reads the rest of the line", () => {
-    const [item] = parseBacklog("## Queued\n- [ ] pick-db - Choose the database (kind: captain) (hold: which?) (actions: Postgres => Use (Postgres");
-    expect(item).toMatchObject({ id: "pick-db", title: "Choose the database", kind: "captain", hold: "which?", actions: [] });
+    const [item] = parseBacklog("## Queued\n- [ ] pick-db - Choose the database (kind: decision) (hold: which?) (actions: Postgres => Use (Postgres");
+    expect(item).toMatchObject({ id: "pick-db", title: "Choose the database", kind: "decision", hold: "which?", actions: [] });
   });
 });
 
-// The same cases as bb's FirstMate (`firstmate-crew/server/backlog.test.ts`), which reads the field by the same rules.
+// The same cases as bb's Chief of Staff (`chief-of-staff-team/server/backlog.test.ts`), which reads the field by the same rules.
 describe("takeActions", () => {
   const actionsOf = (field: string) => takeActions(`x - Title ${field} (project: web)`).actions;
 
@@ -179,9 +179,9 @@ describe("takeActions", () => {
   it("reads the real field of a line whose hold mentions (actions:", () => {
     // A hold holding parentheses is beyond the other fields' reader either way; only the buttons are at stake here.
     const [item] = parseBacklog(
-      "## Queued\n- [ ] pick-db - Choose the database (kind: captain) (hold: answer with (actions: Merge => Merge it) later) (actions: Postgres => Use Postgres)",
+      "## Queued\n- [ ] pick-db - Choose the database (kind: decision) (hold: answer with (actions: Merge => Merge it) later) (actions: Postgres => Use Postgres)",
     );
-    expect(item).toMatchObject({ id: "pick-db", kind: "captain", actions: [{ label: "Postgres", prompt: "Use Postgres" }] });
+    expect(item).toMatchObject({ id: "pick-db", kind: "decision", actions: [{ label: "Postgres", prompt: "Use Postgres" }] });
   });
 
   it("finds a field after a stray closing parenthesis outside any group", () => {

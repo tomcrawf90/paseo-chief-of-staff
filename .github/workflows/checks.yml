@@ -31,7 +31,7 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Check every icon name against the Lucide set Paseo ships
+      - name: Check every icon name against the Lucide set in Paseo's app
         run: node .github/scripts/check-lucide-icons.mjs .
 
       # `ci`, not `install`: a lockfile that cannot satisfy `package.json` fails here.

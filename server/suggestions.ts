@@ -1,13 +1,13 @@
 /**
- * The first mate's suggestions, `data/suggestions.md` in its home: what the
- * captain might want to do next, as buttons on the board.
+ * The chief of staff's suggestions, `data/suggestions.md` in its home: what the
+ * principal might want to do next, as buttons on the board.
  *
- * The first mate rewrites the file whenever the next steps change, and the
+ * The chief of staff rewrites the file whenever the next steps change, and the
  * board reads it on every poll, so — like the backlog — the format is a
  * contract between an agent and a parser. One line per suggestion, a short
  * label and the words the button sends:
  *
- *     - Land web#42 :: Merge https://github.com/you/web/pull/42, captain's word.
+ *     - Land web#42 :: Merge https://github.com/you/web/pull/42, principal's word.
  *     - Review loop on web#42 :: Run a review loop on https://github.com/you/web/pull/42 until it is clean.
  *
  * Lenient about everything else: HTML comments are notes, any line without a
@@ -15,16 +15,16 @@
  * and a label wrapped in `**` or backticks is unwrapped. A missing or empty
  * file means no suggestions.
  *
- * What the captain takes off the board is remembered in
+ * What the principal takes off the board is remembered in
  * `data/suggestions-dismissed.md`, in the same shape with the day it went:
  *
- *     - Land web#42 :: Merge https://github.com/you/web/pull/42, captain's word. (dismissed 2026-10-07)
+ *     - Land web#42 :: Merge https://github.com/you/web/pull/42, principal's word. (dismissed 2026-10-07)
  *
  * and the board leaves out any suggestion whose prompt reads the same, so the
- * first mate rewriting its list from its records cannot bring one back. bb's
- * FirstMate keeps the same file in the same shape.
+ * chief of staff rewriting its list from its records cannot bring one back. bb's
+ * Chief of Staff keeps the same file in the same shape.
  */
-import type { Suggestion } from "../shared/fleet";
+import type { Suggestion } from "../shared/roster";
 
 /** More than this is a list nobody reads; the charter asks for about five. */
 export const MAX_SUGGESTIONS = 8;

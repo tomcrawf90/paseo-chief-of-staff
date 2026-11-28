@@ -1,10 +1,10 @@
 /**
- * FirstMate beside a workspace or an agent: the crewmate's card, found by the
+ * Chief of Staff beside a workspace or an agent: the worker's card, found by the
  * workspace it works in or by its own id, with the same actions the board
- * has. In the first mate's own tab it says so and counts the crew; anywhere
- * else it offers to tell the first mate about this place.
+ * has. In the chief of staff's own tab it says so and counts the team; anywhere
+ * else it offers to tell the chief of staff about this place.
  *
- * Both panels read the fleet the board reads, under the same query key, so a
+ * Both panels read the roster the board reads, under the same query key, so a
  * board and a panel open together poll once between them.
  */
 import type { PluginTheme } from "@getpaseo/plugin";
@@ -21,12 +21,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 
-import { askMate, type FleetCard } from "../shared/fleet";
+import { askChief, type RosterCard } from "../shared/roster";
 import { displaySettings } from "../shared/settings";
-import { CrewCard } from "./card";
-import type { MateAsk } from "./card-answer";
-import { FLEET_QUERY_KEY, useFleet } from "./fleet";
-import { useMateSender } from "./mate-send";
+import { WorkerCard } from "./card";
+import type { ChiefAsk } from "./card-answer";
+import { ROSTER_QUERY_KEY, useRoster } from "./roster";
+import { useChiefSender } from "./chief-send";
 import { groupCards } from "./format";
 import { IconButton, errorText } from "./ui";
 import { FONT_SIZE, lineHeightFor } from "./type-scale";
@@ -45,13 +45,13 @@ function PanelBody({
   navigation: Navigation;
   /** Which card this panel is about. */
   match: { agentId: string | null; workspaceId: string | null };
-  /** How the note to the first mate names this place: "the workspace …", "the agent …". */
+  /** How the note to the chief of staff names this place: "the workspace …", "the agent …". */
   place: string;
 }) {
   const display = useSettings(displaySettings);
-  const fleet = useFleet(display.status === "ready" ? display.values.pollSeconds : 5);
+  const roster = useRoster(display.status === "ready" ? display.values.pollSeconds : 5);
   const queryClient = useQueryClient();
-  const ask = useRpc(askMate);
+  const ask = useRpc(askChief);
   const toast = useToast();
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
@@ -59,11 +59,11 @@ function PanelBody({
    * The board's sender, so a card's action or answer here goes out exactly as it does on the board,
    * with a toast once it has.
    */
-  const mateSender = useMateSender(fleet.data?.mate?.id ?? "");
+  const chiefSender = useChiefSender(roster.data?.chief?.id ?? "");
 
-  const data = fleet.data ?? null;
-  const isMate = data?.mate !== null && data?.mate !== undefined && data.mate.id === match.agentId;
-  const cards: FleetCard[] = useMemo(() => {
+  const data = roster.data ?? null;
+  const isChief = data?.chief !== null && data?.chief !== undefined && data.chief.id === match.agentId;
+  const cards: RosterCard[] = useMemo(() => {
     const all = data?.cards ?? [];
     if (match.agentId !== null) {
       const byAgent = all.filter((card) => card.agent?.id === match.agentId);
@@ -94,20 +94,20 @@ function PanelBody({
     };
   }, [theme, compact]);
 
-  const toMate: MateAsk | null =
-    data?.mate === null || data?.mate === undefined
+  const toChief: ChiefAsk | null =
+    data?.chief === null || data?.chief === undefined
       ? null
       : {
-          sending: mateSender.sending,
+          sending: chiefSender.sending,
           send: (text, onFailure, onSent) =>
-            mateSender.send(text, onFailure, () => {
-              toast.show("Sent to the first mate.", { variant: "success" });
+            chiefSender.send(text, onFailure, () => {
+              toast.show("Sent to the chief of staff.", { variant: "success" });
               onSent?.();
             }),
         };
 
   function refresh(): void {
-    void queryClient.invalidateQueries({ queryKey: FLEET_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: ROSTER_QUERY_KEY });
   }
 
   function sendNote(): void {
@@ -117,28 +117,28 @@ function PanelBody({
     ask({ text: `${text}\n\n(Sent from ${place}.)` })
       .then(() => {
         setNote("");
-        toast.show("Sent to the first mate.", { variant: "success" });
+        toast.show("Sent to the chief of staff.", { variant: "success" });
       })
       .catch((caught: unknown) => toast.error(errorText(caught)))
       .finally(() => setSending(false));
   }
 
   let summary: string;
-  if (data === null) summary = fleet.error === null ? "Loading…" : errorText(fleet.error);
-  else if (isMate) {
+  if (data === null) summary = roster.error === null ? "Loading…" : errorText(roster.error);
+  else if (isChief) {
     const groups = groupCards(data.cards);
-    summary = `This is the first mate. ${groups.get("working")?.length ?? 0} working, ${groups.get("blocked")?.length ?? 0} blocked, ${groups.get("queued")?.length ?? 0} queued.`;
-  } else if (cards.length === 0) summary = "No FirstMate worker is running here.";
-  else summary = cards.length === 1 ? "A FirstMate worker." : `${cards.length} FirstMate workers.`;
+    summary = `This is the chief of staff. ${groups.get("working")?.length ?? 0} working, ${groups.get("blocked")?.length ?? 0} blocked, ${groups.get("queued")?.length ?? 0} queued.`;
+  } else if (cards.length === 0) summary = "No Chief of Staff worker is running here.";
+  else summary = cards.length === 1 ? "A Chief of Staff worker." : `${cards.length} Chief of Staff workers.`;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} automaticallyAdjustKeyboardInsets>
-      <Text style={styles.title}>FirstMate</Text>
+      <Text style={styles.title}>Chief of Staff</Text>
       <Text style={styles.muted}>{summary}</Text>
       {cards.map((card) => {
         const agentId = card.agent?.id ?? null;
         return (
-          <CrewCard
+          <WorkerCard
             key={card.key}
             card={card}
             theme={theme}
@@ -149,14 +149,14 @@ function PanelBody({
                 : { icon: "ExternalLink", label: "Open", onPress: () => navigation.openAgent({ agentId }) }
             }
             onChanged={refresh}
-            toMate={toMate}
+            toChief={toChief}
             startExpanded
           />
         );
       })}
-      {data?.mate === null || data?.mate === undefined || isMate ? null : (
+      {data?.chief === null || data?.chief === undefined || isChief ? null : (
         <View style={{ gap: 6 }}>
-          <Text style={styles.muted}>Tell the first mate something about this:</Text>
+          <Text style={styles.muted}>Tell the chief of staff something about this:</Text>
           <TextInput
             value={note}
             onChangeText={setNote}
@@ -168,7 +168,7 @@ function PanelBody({
           <View style={{ flexDirection: "row" }}>
             <IconButton
               icon="Send"
-              label={sending ? "Sending…" : "Send to the first mate"}
+              label={sending ? "Sending…" : "Send to the chief of staff"}
               showLabel
               tone="accent"
               theme={theme}

@@ -1,6 +1,6 @@
 /**
- * The plugin's `templates/` folder: every file the plugin writes into the first mate's home, laid out as
- * it lands there; the parts it puts inside them (`parts/`); and everything it says to the first mate
+ * The plugin's `templates/` folder: every file the plugin writes into the chief of staff's home, laid out as
+ * it lands there; the parts it puts inside them (`parts/`); and everything it says to the chief of staff
  * itself (`messages/`). They are Markdown — and the home's icon — so they can be read and changed as the
  * text they become, rather than as strings in code.
  *
@@ -26,7 +26,7 @@ export const TEMPLATES = {
   agents: "AGENTS.md",
   icon: "icon.svg",
   backlog: "data/backlog.md",
-  captain: "data/captain.md",
+  principal: "data/principal.md",
   charter: "data/charter.md",
   charterNew: "data/charter.new.md",
   learnings: "data/learnings.md",
@@ -36,14 +36,14 @@ export const TEMPLATES = {
   suggestionsDismissed: "data/suggestions-dismissed.md",
   watchesReadme: "watches/README.md",
   watchPr: "watches/pr-watch",
-  crewModeChosen: "parts/crew-mode-chosen.md",
-  crewModeOpen: "parts/crew-mode-open.md",
-  crewProviderChosen: "parts/crew-provider-chosen.md",
-  crewProviderOpen: "parts/crew-provider-open.md",
-  ahoy: "messages/ahoy.md",
-  ahoyArgs: "messages/ahoy-args.md",
-  bearings: "messages/bearings.md",
-  bearingsArgs: "messages/bearings-args.md",
+  workerModeChosen: "parts/worker-mode-chosen.md",
+  workerModeOpen: "parts/worker-mode-open.md",
+  workerProviderChosen: "parts/worker-provider-chosen.md",
+  workerProviderOpen: "parts/worker-provider-open.md",
+  recap: "messages/recap.md",
+  recapArgs: "messages/recap-args.md",
+  status: "messages/status.md",
+  statusArgs: "messages/status-args.md",
   relaunch: "messages/relaunch.md",
   restartNote: "messages/restart-note.md",
   steerRelay: "messages/steer-relay.md",
@@ -72,7 +72,7 @@ async function locate(): Promise<string> {
   }
   const directory = join(await pluginDirectory(PLUGIN_ID), "templates");
   if (!(await isDirectory(directory))) {
-    throw new Error(`FirstMate's templates are not in ${directory}. Reinstall the plugin.`);
+    throw new Error(`Chief of Staff's templates are not in ${directory}. Reinstall the plugin.`);
   }
   return directory;
 }

@@ -1,22 +1,22 @@
 /**
- * The captain's copy of the charter, `data/charter.md`, which `AGENTS.md` is rendered from.
+ * The principal's copy of the charter, `data/charter.md`, which `AGENTS.md` is rendered from.
  *
  * It starts as `templates/data/charter.md`: the plugin's charter under a note, the note recording a
  * fingerprint of the charter it was copied from. That is how a new plugin version tells two cases
  * apart:
  *
- * - **Untouched**: the text still matches its fingerprint. The captain never edited it, so it follows
+ * - **Untouched**: the text still matches its fingerprint. The principal never edited it, so it follows
  *   the plugin, and a changed plugin charter replaces it.
- * - **Edited**: it does not. The captain's text is kept and used. When the plugin's charter has moved
+ * - **Edited**: it does not. The principal's text is kept and used. When the plugin's charter has moved
  *   on since the version the edit started from, the new one is written beside it as
  *   `data/charter.new.md` (from `templates/data/charter.new.md`) and the board says so;
- *   `acknowledgeCharter` moves the fingerprint on once the captain has taken what they want from it,
+ *   `acknowledgeCharter` moves the fingerprint on once the principal has taken what they want from it,
  *   and removes that file.
  *
  * An emptied or deleted copy goes back to the plugin's charter. A copy whose fingerprint is gone — the
  * note deleted — counts as edited and based on nothing, so any plugin charter is news to it.
  *
- * HTML comments are notes to the captain: they are left out of `AGENTS.md` and of the comparison, so
+ * HTML comments are notes to the principal: they are left out of `AGENTS.md` and of the comparison, so
  * the fingerprint is of the words alone.
  */
 import { createHash } from "node:crypto";
@@ -29,7 +29,7 @@ export const CHARTER_FILE = TEMPLATES.charter;
 export const NEW_CHARTER_FILE = TEMPLATES.charterNew;
 
 /** Where in the note the fingerprint is, and its shape. */
-const MARK = /firstmate-charter ([0-9a-f]{16})/;
+const MARK = /chief-of-staff-charter ([0-9a-f]{16})/;
 
 /** The plugin's two charter templates, as written: the copy's, and the comparison's. */
 export interface PluginCharter {
@@ -59,16 +59,16 @@ function newCopyOf(plugin: PluginCharter): string {
 
 /** The note the copy's template starts with, fingerprinted — for a copy whose note was deleted. */
 function noteOf(plugin: PluginCharter, base: string): string {
-  const note = /^\s*<!--[\s\S]*?-->/.exec(plugin.charter)?.[0].trim() ?? `<!-- firstmate-charter {{fingerprint}} -->`;
+  const note = /^\s*<!--[\s\S]*?-->/.exec(plugin.charter)?.[0].trim() ?? `<!-- chief-of-staff-charter {{fingerprint}} -->`;
   return fill(note, { fingerprint: base });
 }
 
 export interface CharterState {
-  /** What `AGENTS.md` is rendered from: the captain's copy, or the plugin's charter. */
+  /** What `AGENTS.md` is rendered from: the principal's copy, or the plugin's charter. */
   template: string;
-  /** The captain has edited their copy. */
+  /** The principal has edited their copy. */
   edited: boolean;
-  /** The captain has edited their copy, and the plugin's charter has changed since it started from it. */
+  /** The principal has edited their copy, and the plugin's charter has changed since it started from it. */
   outdated: boolean;
 }
 
@@ -118,7 +118,7 @@ export async function syncCharter(home: string, plugin?: PluginCharter): Promise
   return state;
 }
 
-/** Writes `charter.new.md` for the captain to compare, when there is anything to compare. */
+/** Writes `charter.new.md` for the principal to compare, when there is anything to compare. */
 export async function writeNewCharter(home: string, plugin?: PluginCharter): Promise<boolean> {
   const templates = plugin ?? (await pluginTemplates());
   const state = await readCharterState(home, templates);
@@ -127,8 +127,8 @@ export async function writeNewCharter(home: string, plugin?: PluginCharter): Pro
 }
 
 /**
- * The captain has taken what they want from the plugin's new charter: the copy is now based on it.
- * Moves the fingerprint on — restoring the note if it was deleted — keeps every word the captain wrote,
+ * The principal has taken what they want from the plugin's new charter: the copy is now based on it.
+ * Moves the fingerprint on — restoring the note if it was deleted — keeps every word the principal wrote,
  * and removes `charter.new.md`.
  */
 export async function acknowledgeCharter(home: string, plugin?: PluginCharter): Promise<void> {
@@ -138,7 +138,7 @@ export async function acknowledgeCharter(home: string, plugin?: PluginCharter): 
   const current = fingerprint(templates.charter);
   if (copy !== null && withoutNotes(copy) !== "") {
     const next = MARK.test(copy)
-      ? copy.replace(MARK, `firstmate-charter ${current}`)
+      ? copy.replace(MARK, `chief-of-staff-charter ${current}`)
       : `${noteOf(templates, current)}\n\n${copy.trimStart()}`;
     if (next !== copy) await writeFile(path, next, "utf8");
   }
