@@ -353,7 +353,7 @@ function RequestCard({ request, theme, compact, onRespond, onOpenLink }: CardPro
       <View style={styles.heading}>
         <Icon name="AlertTriangle" size={13} color={theme.colors.accent} />
         <Text style={styles.headingText}>
-          {request.kind === "plan" ? "The chief of staff has a plan for you to approve" : "The chief of staff is asking permission"}
+          {request.kind === "plan" ? "This worker has a plan for you to approve" : "This worker is asking permission"}
         </Text>
       </View>
       <Text style={styles.question}>{request.title ?? request.name}</Text>

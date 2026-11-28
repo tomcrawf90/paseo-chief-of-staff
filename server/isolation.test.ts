@@ -1,17 +1,16 @@
 /**
  * Chief of Staff runs on the same daemon as FirstMate, the plugin it was forked from, and must never
  * read, move or write FirstMate's files. Both keep data under `$PASEO_HOME`, so this pins every path
- * this plugin derives — its data directory, the legacy directory it migrates from, its default home and
- * its config — away from FirstMate's, and checks that a start's migration and a config write leave a
- * FirstMate tree exactly as it was.
+ * this plugin derives — its data directory, its default home and its config — away from FirstMate's, and
+ * checks that a config read and write leave a FirstMate tree exactly as it was.
  */
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { defaultHome, migrateLegacyFiles, readChiefOfStaffConfig, resolveHome, updateChiefOfStaffConfig } from "./config";
-import { PLUGIN_ID, legacyPluginDir, pluginDir } from "./data-dir";
+import { defaultHome, readChiefOfStaffConfig, resolveHome, updateChiefOfStaffConfig } from "./config";
+import { PLUGIN_ID, pluginDir } from "./data-dir";
 
 let home = "";
 
@@ -44,13 +43,11 @@ describe("isolation from FirstMate", () => {
   it("derives every path from its own id, never FirstMate's", () => {
     expect(PLUGIN_ID).toBe("chief-of-staff");
     expect(pluginDir()).toBe(join(home, "plugin-data", "chief-of-staff"));
-    expect(legacyPluginDir()).toBe(join(home, "plugins", "chief-of-staff"));
     expect(defaultHome()).toBe(join(home, "plugin-data", "chief-of-staff", "home"));
   });
 
-  it("leaves FirstMate's files alone through a start, a config read and a config write", async () => {
+  it("leaves FirstMate's files alone through a config read and a config write", async () => {
     const before = await tree(home);
-    migrateLegacyFiles();
     const config = await readChiefOfStaffConfig();
     expect(resolveHome(config)).toBe(join(home, "plugin-data", "chief-of-staff", "home"));
     await updateChiefOfStaffConfig({ workerModeId: "auto" });

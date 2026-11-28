@@ -1,6 +1,6 @@
 /**
- * Moves a finished worker out of Paseo's "Ready to review" once the first
- * chief has been told it finished.
+ * Moves a finished worker out of Paseo's "Ready to review" once the chief
+ * of staff has been told it finished.
  *
  * Paseo's sidebar files a workspace under "Ready to review" while one of its
  * agents has `requiresAttention` set, which the daemon does when a turn goes

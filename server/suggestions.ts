@@ -21,8 +21,8 @@
  *     - Land web#42 :: Merge https://github.com/you/web/pull/42, principal's word. (dismissed 2026-10-07)
  *
  * and the board leaves out any suggestion whose prompt reads the same, so the
- * chief of staff rewriting its list from its records cannot bring one back. bb's
- * Chief of Staff keeps the same file in the same shape.
+ * chief of staff rewriting its list from its records cannot bring one back. The
+ * upstream port in gpambrozio/bb-plugins keeps the same file in the same shape.
  */
 import type { Suggestion } from "../shared/roster";
 

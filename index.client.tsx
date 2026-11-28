@@ -53,7 +53,7 @@ export default function contribute(client: PluginClientContext) {
   });
 
   client.addCommandCenterItem({
-    id: "open-roster",
+    id: "open-chief-of-staff",
     title: "Open Chief of Staff",
     icon: "Briefcase",
     keywords: ["chief of staff", "cos", "team", "workers", "board"],
@@ -63,20 +63,19 @@ export default function contribute(client: PluginClientContext) {
     },
   });
   client.addCommandCenterItem({
-    id: "status",
+    id: "chief-of-staff-status",
     title: "Chief of Staff: status",
     icon: "Gauge",
     keywords: ["chief of staff", "cos", "status", "catch up", "digest"],
     context: "global",
-    onSelect({ rpc, openScreen }) {
-      openScreen({ screenId: ROSTER_SCREEN_ID });
+    onSelect({ rpc }) {
       void rpc(askChiefCommand, { command: "status", args: "" }).catch((caught: unknown) => {
         console.warn("[chief-of-staff] status could not be asked for:", caught);
       });
     },
   });
   client.addCommandCenterItem({
-    id: "settings",
+    id: "chief-of-staff-settings",
     title: "Chief of Staff settings",
     icon: "Settings",
     keywords: ["chief of staff", "cos", "home", "worker model", "agent tools"],
@@ -100,8 +99,7 @@ export default function contribute(client: PluginClientContext) {
     description: "Chief of Staff: where everything stands",
     argumentHint: "[file] [include PRs]",
     context: "workspace",
-    onSubmit({ args, rpc, openScreen }) {
-      openScreen({ screenId: ROSTER_SCREEN_ID });
+    onSubmit({ args, rpc }) {
       return requestFromChief(rpc, "status", args);
     },
   });
@@ -110,8 +108,7 @@ export default function contribute(client: PluginClientContext) {
     description: "Chief of Staff: what happened, and what needs your call",
     argumentHint: "",
     context: "workspace",
-    onSubmit({ args, rpc, openScreen }) {
-      openScreen({ screenId: ROSTER_SCREEN_ID });
+    onSubmit({ args, rpc }) {
       return requestFromChief(rpc, "recap", args);
     },
   });

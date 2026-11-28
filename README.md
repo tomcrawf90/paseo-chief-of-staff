@@ -92,7 +92,8 @@ settings, RPC names and slash commands, so you can have both installed at once.
   output, attachments, and the model and mode pickers. The open button in the screen's header goes
   there. Questions it asks you (which option, whether to go ahead, a plan to approve) and permissions
   it needs are answered there too; while one is waiting, the screen shows a banner with an
-  **Answer in Paseo** button that opens it.
+  **Answer in Paseo** button that opens it. If it stops on an error, a red banner says why, with an
+  **Open in Paseo** button.
 - **`/cos <message>`** in any composer sends the message to the chief of staff, from wherever you are.
 - **`/cos-status`**: where everything stands, in four sections: what needs your call, what landed,
   what is under way, and what is next. `/cos-status file` also writes it to a dated report in the

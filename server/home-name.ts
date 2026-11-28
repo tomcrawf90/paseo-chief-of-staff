@@ -7,7 +7,7 @@
  * SDK, and the project through the CLI, the only way to rename one. A name
  * the principal gave either is kept, and a project is renamed only when it is
  * the home itself — a home chosen inside another project leaves that
- * project's name alone. (The icon is a file in the home; see `home-icon.ts`.)
+ * project's name alone. (The icon is a file in the home; see `server/home.ts`.)
  */
 import { renameProject } from "./cli";
 import { sameDirectory } from "./roster";

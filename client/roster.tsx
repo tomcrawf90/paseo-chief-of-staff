@@ -1,6 +1,6 @@
 /**
- * The Chief of Staff surface: the board of the chief of staff's team, with the first
- * chief's quick actions above it. The conversation with the chief of staff happens
+ * The Chief of Staff surface: the board of the chief of staff's team, with the chief
+ * of staff's quick actions above it. The conversation with the chief of staff happens
  * in Paseo itself; the header's open button goes there.
  *
  * Everything on it comes from one RPC, `chief-of-staff.roster.load`, polled at the
@@ -247,8 +247,8 @@ export function RosterSurface({ theme, layout, navigation }: PluginScreenProps) 
     chief === null || navigation === undefined ? null : () => navigation.openAgent({ agentId: chief.id });
 
   /**
-   * A suggestion, a card's action or a held card's answer is sent to the first
-   * chief at once, and a toast says so once the daemon has it; the reply is in
+   * A suggestion, a card's action or a held card's answer is sent to the chief
+   * of staff at once, and a toast says so once the daemon has it; the reply is in
    * Paseo. While a message is on its way the buttons are disabled, and a press
    * that still gets through is refused by the sender, so a double press sends once.
    */
@@ -375,6 +375,18 @@ export function RosterSurface({ theme, layout, navigation }: PluginScreenProps) 
         tone="warning"
         text="The chief of staff is waiting for your answer."
         {...(openChief === null ? {} : { action: { label: "Answer in Paseo", icon: "ExternalLink", onPress: openChief } })}
+      />,
+    );
+  }
+  // The conversation is in Paseo, so an agent that has stopped on an error says so here.
+  if (chief !== null && chief.status === "error") {
+    banners.push(
+      <Banner
+        key="chief-error"
+        theme={theme}
+        tone="danger"
+        text={chief.lastError === null ? "The chief of staff stopped on an error." : `The chief of staff stopped on an error: ${chief.lastError}`}
+        {...(openChief === null ? {} : { action: { label: "Open in Paseo", icon: "ExternalLink", onPress: openChief } })}
       />,
     );
   }

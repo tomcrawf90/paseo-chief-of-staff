@@ -40,7 +40,7 @@ const REPORT_PATH = /\bdata\/[\w.-]+\/report\.md\b/;
 const ID_AND_TITLE = /^([\w.-]{1,64})\s+[-–—]\s+(.*)$/;
 
 const ACTIONS_START = /\(actions\s*:/iy;
-/** Between an action's label and its prompt. bb's Chief of Staff reads the same field by the same rules. */
+/** Between an action's label and its prompt. The upstream port in gpambrozio/bb-plugins reads it by the same rules. */
 const ARROW = " => ";
 /** The characters a backslash makes literal inside `(actions: …)`. Before anything else it is kept. */
 const ESCAPABLE = new Set(["\\", "|", "(", ")"]);
@@ -66,8 +66,8 @@ type Token = { char: string; escaped: boolean };
  *   runs to the end of the line and gives no buttons. Either way the rest of the line still reads.
  * - Only the first field gives buttons; any later one is taken out of the line all the same.
  *
- * bb's Chief of Staff (`chief-of-staff-team/server/backlog.ts` in gpambrozio/bb-plugins) has the same function; change
- * one only with the other.
+ * The upstream port in gpambrozio/bb-plugins has the same function, which this one was kept in step with
+ * before the fork.
  */
 export function takeActions(body: string): { rest: string; actions: CardAction[] } {
   let rest = "";

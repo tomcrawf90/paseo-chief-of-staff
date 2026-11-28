@@ -1,6 +1,6 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 
-import { migrateLegacyFiles, readChiefOfStaffConfig, resolveHome, updateChiefOfStaffConfig } from "./server/config";
+import { readChiefOfStaffConfig, resolveHome, updateChiefOfStaffConfig } from "./server/config";
 import { nameHomeOnce } from "./server/home-name";
 import {
   PrincipalSteers,
@@ -52,7 +52,6 @@ import { startWatches } from "./server/watch-service";
 import { displaySettings } from "./shared/settings";
 
 export default function contribute(server: PluginServerContext) {
-  migrateLegacyFiles();
   const reports = new ReportCache();
   const steers = new PrincipalSteers();
   // The scripts in the home's watches/ folder, run on their schedules; see server/watches.ts.

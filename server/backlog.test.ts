@@ -105,7 +105,7 @@ describe("parseBacklog", () => {
   });
 });
 
-// The same cases as bb's Chief of Staff (`chief-of-staff-team/server/backlog.test.ts`), which reads the field by the same rules.
+// The same cases as the upstream port in gpambrozio/bb-plugins, which reads the field by the same rules.
 describe("takeActions", () => {
   const actionsOf = (field: string) => takeActions(`x - Title ${field} (project: web)`).actions;
 

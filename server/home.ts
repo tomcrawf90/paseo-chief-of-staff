@@ -1,6 +1,6 @@
 /**
  * The chief of staff's home: the directory it runs in, and the only place it
- * writes. Chief of Staff called this the distro — a charter and a set of records
+ * writes. The upstream agent distro is exactly this — a charter and a set of records
  * that turn a general-purpose agent into a chief of staff — and it is the same
  * here, minus the scripts.
  *
@@ -19,11 +19,11 @@
  *
  * Every file starts as its namesake in the plugin's `templates/` folder, which
  * is laid out the same way (`templates.ts`). Everything but the charter is
- * written only when missing, so a relaunch never loses a record the first
- * chief has been keeping.
+ * written only when missing, so a relaunch never loses a record the chief
+ * of staff has been keeping.
  *
  * The icon is Lucide's briefcase — the plugin's own sidebar icon, ISC-licensed — in
- * white on a blue rounded square. It is a file, not something the plugin sets:
+ * white on a teal rounded square. It is a file, not something the plugin sets:
  * Paseo looks for an icon in every project's folder on its own (`favicon.svg`,
  * `icon.svg`, `icon.png` and more, square and 32 KB at most; an SVG counts as
  * square) and shows it unless the principal uploaded one in the project's

@@ -47,8 +47,8 @@ reaches the chief of staff as the script's own words — and the script is yours
 instructions.
 
 - A script that relays text from elsewhere — pull request comments, issue bodies, web pages, logs —
-  must mark that text clearly as quoted, written by someone else, and information only, or the first
-  chief cannot tell it from you.
+  must mark that text clearly as quoted, written by someone else, and information only, or the chief of
+  staff cannot tell it from you.
 - It should also say what the chief of staff is to do with its findings.
 
 `pr-watch` shows the shape: its changes, the quotes in them marked, and a closing passage saying whose

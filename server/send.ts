@@ -1,8 +1,8 @@
 /**
  * Talking to an agent without cutting it off, as far as its provider allows.
  *
- * `PaseoAgentHandle.send` interrupts a running turn by default. For the first
- * chief that is the wrong thing: it may be halfway through dispatching three
+ * `PaseoAgentHandle.send` interrupts a running turn by default. For the chief
+ * of staff that is the wrong thing: it may be halfway through dispatching three
  * workers when the principal adds a fourth request. The daemon also accepts
  * `activeTurnBehavior: "steer"`: where the provider can take a message in the
  * middle of a turn, the message joins it; where it cannot, the daemon

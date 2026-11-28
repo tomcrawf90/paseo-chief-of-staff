@@ -32,8 +32,8 @@ export function cardActions(card: RosterCard): readonly CardAction[] {
 
 /**
  * The message an Answer box sends: `<task id> — <task title>: <typed text>`,
- * the principal's words under the task they answer — the same text bb's
- * Chief of Staff sends, and the charter quotes it. Null for nothing typed, or a
+ * the principal's words under the task they answer — the same text the
+ * upstream port in gpambrozio/bb-plugins sends, and the charter quotes it. Null for nothing typed, or a
  * card with no backlog item to name.
  */
 export function answerText(card: RosterCard, typed: string): string | null {

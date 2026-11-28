@@ -1,9 +1,8 @@
 /**
  * The Chief of Staff screen's id, and the count its sidebar row shows. Pure.
  *
- * The screen keeps the id of the sidebar item it replaced, `roster`, so a saved
- * `/plugin/chief-of-staff/sidebar/roster` link still opens it, and the sidebar item
- * keeps it too, so the principal's Settings › Sidebar order and hiding survive.
+ * The screen and its sidebar header item share the id `roster`; keep it stable,
+ * since a saved link and your Settings › Sidebar order and hiding are keyed by it.
  */
 import type { RosterCard } from "../shared/roster";
 

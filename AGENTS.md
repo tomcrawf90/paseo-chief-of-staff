@@ -63,7 +63,7 @@ paseo plugin logs chief-of-staff       # load errors and stderr
 | `server/cli.ts` | `paseo stop` and `paseo project rename`, for what the SDK does not have. |
 | `server/home-name.ts` | Names the home's project and workspace "Chief of Staff" instead of the folder's "home". |
 | `server/config.ts` | `$PASEO_HOME/plugin-data/chief-of-staff/config.json`, read on every call; the default home. |
-| `server/data-dir.ts` | `$PASEO_HOME/plugin-data/chief-of-staff/`, and moving the plugin's files out of `plugins/`. |
+| `server/data-dir.ts` | `$PASEO_HOME/plugin-data/chief-of-staff/`, the one directory the daemon writes its own files to. |
 | `server/serialize.ts` | Runs the config update and each home file's save one at a time, per file. |
 | `server/host-types.ts` | Paseo types projected out of `@getpaseo/plugin`; see *npm packages* in `docs/paseo-plugin-constraints.md`. |
 | `server/sdk-types.ts` | The check that the SDK's types resolved rather than degrading to `any`. Imported by nothing. |
@@ -281,18 +281,12 @@ missing, so a relaunch never loses a record. `data/principal.md` is the principa
 outranks the charter below its hard rules; that is where customisation that should survive an upgrade
 goes.
 
-**The default home is `$PASEO_HOME/plugin-data/chief-of-staff/home`.** `migrateLegacyFiles`
-(`server/config.ts`) is inherited from upstream, where the default home used to be under Paseo's
-install root, `$PASEO_HOME/plugins/<id>/home`, which `paseo plugin remove` deletes (see *Which side
-owns a persisted value* in `docs/paseo-plugin-constraints.md`). For this plugin id there is normally
-nothing there, but the code still moves the config on start, and the old default home only when
-nothing knows it by path: not while a chief of staff is running in it, since the agent keeps working in
-the directory it was launched in, and not while `projects/` holds clones, which are Paseo projects and
-registry entries by absolute path (and the roots of their workers' worktrees). Nor when the settings
-name that very directory as the home. A home that has to stay is used where it is (`defaultHome()`
-prefers it while `plugin-data/` has none) and the reason is logged on every start. A home the config
-names elsewhere is never touched. The config and the home are each used from wherever `dataPath` finds
-them, so one that failed to move keeps working where it is and moves on a later start.
+**The default home is `$PASEO_HOME/plugin-data/chief-of-staff/home`.** Everything the daemon keeps is
+under `$PASEO_HOME/plugin-data/chief-of-staff/` (`server/data-dir.ts`), never under Paseo's install root
+`$PASEO_HOME/plugins/<id>/`, which `paseo plugin remove` deletes (see *Which side owns a persisted value*
+in `docs/paseo-plugin-constraints.md`). Upstream carried a start-up move out of `plugins/<id>/`; this
+fork never stored anything there, so that move was removed rather than renamed. A home the config names
+elsewhere is never touched.
 `server/isolation.test.ts` checks that none of these paths can reach the upstream plugin's files.
 
 There is **no `CLAUDE.md`** in the home. Claude Code and Codex both read `AGENTS.md`, and a `CLAUDE.md`
@@ -496,7 +490,7 @@ renderer and reports the whole text on iOS), so the card lays the same text out 
 and at the same width, and compares the two `onLayout` heights (`client/suggestion-fold.ts`). Until
 both are in, the chevron shows.
 
-## A held card answers the principal's call
+## A held card answers "Your call"
 
 A backlog line can carry `(actions: <label> => <prompt> | …)`, the principal's likely answers, which
 charter §2 has the chief of staff write on every `(hold: …)` item. The card draws each as a button
@@ -532,15 +526,20 @@ this fork is not bound to it.
 ## The screen, its quick-action row and its sidebar row
 
 The screen and the sidebar header item share the id `roster` (`ROSTER_SCREEN_ID` in
-`client/screen.ts`). The screen is titled "Chief of Staff", and every way in (the sidebar, "Open Chief
-of Staff" and "Chief of Staff: status" in ⌘K, the status and recap slash commands) is `openScreen`.
+`client/screen.ts`). The screen is titled "Chief of Staff", and the ways in (the sidebar and "Open Chief
+of Staff" in ⌘K) are `openScreen`. "Chief of Staff: status" in ⌘K and `/cos-status` / `/cos-recap` only
+send the request: the reply appears in the chief of staff's conversation in Paseo, and a command
+callback has no way to open an agent, so taking you to the board would show nothing of it. Command
+Center ids are prefixed `chief-of-staff-` so they can never be confused with another plugin's.
 Settings › Sidebar shows a generic plugin icon for the row, which nothing here can change.
 
 The screen is the header, its banners, the quick-action row, and one pane. On a wide layout the header
 has a Team/Files switch for the pane; on a phone the pane is tabs: Suggestions (only while there are
 any), Team and Files. The header's open button opens the chief of staff in Paseo, which is where the
 conversation is. A permission or question the chief of staff is waiting on shows a banner with an
-**Answer in Paseo** button that opens the agent; the screen does not draw the request itself.
+**Answer in Paseo** button that opens the agent; the screen does not draw the request itself. A chief
+of staff whose status is `error` gets a danger banner with its `lastError` and **Open in Paseo**, since
+nothing else on the screen would show why it stopped.
 
 The quick-action row (`client/chief-bar.tsx`) has Status and Recap, which send
 `chief-of-staff.chief.command` through the shared sender and toast "Sent to the chief of staff.", then

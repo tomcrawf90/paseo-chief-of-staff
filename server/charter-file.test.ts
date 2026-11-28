@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 async function tempHome(): Promise<string> {
-  const home = await mkdtemp(join(tmpdir(), "fm-home-"));
+  const home = await mkdtemp(join(tmpdir(), "cos-home-"));
   tempDirs.push(home);
   await mkdir(join(home, "data"), { recursive: true });
   return home;
@@ -140,8 +140,8 @@ describe("prepareHome and the charter", () => {
     expect(agents).not.toContain("chief-of-staff-charter");
     expect(fingerprint(await read(home, CHARTER_FILE))).toBe(fingerprint(await readTemplate(TEMPLATES.charter)));
     // Pinned so a charter change is deliberate: every untouched home follows it, and every edited one is
-    // offered it as charter.new.md. e0b749cb695c5df6 was the charter as it moved into templates/; 229aaef5d0e98f6c is Chief of Staff's first.
-    expect(fingerprint(await readTemplate(TEMPLATES.charter))).toBe("229aaef5d0e98f6c");
+    // offered it as charter.new.md. e0b749cb695c5df6 was the charter as it moved into templates/; 96f8800890f05f64 is Chief of Staff's first.
+    expect(fingerprint(await readTemplate(TEMPLATES.charter))).toBe("96f8800890f05f64");
 
     await editCopy(home, "# My chief of staff\n\n<!-- a note to myself -->\nYour home is {{home}}; keep it tidy.");
     await prepareHome(home, ChiefOfStaffConfigSchema.parse({}));

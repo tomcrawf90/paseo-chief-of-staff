@@ -78,8 +78,8 @@ export function isMidTurn(agent: { status: string }): boolean {
  * the config at all. Refused mid-turn, as Compact is: a turn cut off halfway
  * through a dispatch can leave a worker the records never heard of.
  *
- * The old one is archived before the new one starts, so two chief of staffs never
- * be in charge at once. Archiving stops its turn and ends its heartbeat —
+ * The old one is archived before the new one starts, so two chiefs of staff are
+ * never in charge at once. Archiving stops its turn and ends its heartbeat —
  * Paseo retires a schedule whose agent is archived — and leaves its
  * conversation readable in Paseo's history. A launch that fails after that
  * leaves no chief of staff, which the board shows with its launch panel.
@@ -176,7 +176,8 @@ export async function releaseChief(): Promise<ChiefOfStaffConfig> {
 export async function listCandidates(paseo: PaseoApi): Promise<{ home: string; agents: AgentSummary[] }> {
   const home = resolveHome(await readChiefOfStaffConfig());
   const agents = (await listAgents(paseo))
-    .filter((agent) => agent.labels[WORKER_LABELS.role] !== WORKER_LABELS.workerRole)
+    // A worker, or an agent another plugin owns by a role label of its own, is never a candidate.
+    .filter((agent) => !Object.keys(agent.labels).some((key) => key.endsWith(".role") && (key !== WORKER_LABELS.role || agent.labels[key] === WORKER_LABELS.workerRole)))
     .map(summarizeAgent)
     .sort((a, b) => {
       const inHome = Number(b.cwd === home) - Number(a.cwd === home);
@@ -213,7 +214,7 @@ const COMMANDS = {
 } as const;
 
 /**
- * What Status and Recap send — the buttons, ⌘K, `/status` and `/recap` — from `templates/messages/`:
+ * What Status and Recap send — the buttons, ⌘K, `/cos-status` and `/cos-recap` — from `templates/messages/`:
  * plain requests, which charter §10 defines, rather than slash commands, which the chief of staff's own
  * harness would take as its own. `args` is whatever the principal typed after the command.
  */

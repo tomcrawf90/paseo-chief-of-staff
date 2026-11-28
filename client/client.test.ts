@@ -691,7 +691,7 @@ describe("a card's actions and answer", () => {
     expect(isHeld(workerCard("team-only", { status: "idle" }))).toBe(false);
   });
 
-  it("sends an answer under the task's id and title, the way bb's board does", () => {
+  it("sends an answer under the task's id and title, the way the upstream bb-plugins board does", () => {
     const held = backlogCard({ hold: "Postgres or SQLite?" });
     expect(answerText(held, "  Postgres, but keep SQLite for tests\n")).toBe(
       "pick-db — Choose the database: Postgres, but keep SQLite for tests",

@@ -1,30 +1,25 @@
 /**
  * The daemon's own file: `$PASEO_HOME/plugin-data/chief-of-staff/config.json`. It
- * holds what handlers act on — where the home is, which agent is the first
- * chief, and the models the charter names — and nothing the board only draws.
+ * holds what handlers act on — where the home is, which agent is the chief
+ * of staff, and the models the charter names — and nothing the board only draws.
  *
  * Read on every call rather than cached: a save from the settings screen has
  * to take effect on the next one, and the file is a few hundred bytes.
  */
 import { randomUUID } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { ChiefOfStaffConfigSchema, type ChiefOfStaffConfig } from "../shared/roster";
-import { dataPath, legacyPluginDir, migrateLegacyData } from "./data-dir";
+import { dataPath } from "./data-dir";
 import { serialized } from "./serialize";
 
 function configPath(): string {
   return dataPath("config.json");
 }
 
-/**
- * The home when the config names none: `plugin-data/chief-of-staff/home`, or the
- * one under `plugins/chief-of-staff/` for as long as `migrateLegacyFiles` has had
- * to leave it there (`dataPath`).
- */
+/** The home when the config names none: `plugin-data/chief-of-staff/home`. */
 export function defaultHome(): string {
   return dataPath("home");
 }
@@ -41,64 +36,6 @@ export function resolveHome(config: ChiefOfStaffConfig): string {
   return resolve(configured);
 }
 
-/**
- * Moves the config out of `plugins/chief-of-staff/`, and the old default home with
- * it when nothing depends on where that home is. Called by the server entry
- * before any handler is bound; an entry whose move fails is used where it is
- * (`dataPath`) and tried again on the next start.
- *
- * A home that has to stay is used where it is — `defaultHome()` finds it, or
- * the config names it — and the reason is logged on every start until it can go.
- */
-export function migrateLegacyFiles(): void {
-  const entries = ["config.json"];
-  const legacyHome = join(legacyPluginDir(), "home");
-  if (existsSync(legacyHome)) {
-    const reason = legacyHomeMustStay(legacyHome);
-    if (reason === null) entries.push("home");
-    else console.warn(`[chief-of-staff] leaving the chief of staff's home at ${legacyHome}: ${reason}`);
-  }
-  migrateLegacyData(entries);
-}
-
-/**
- * Why the legacy home cannot move yet, or null when it can. A chief of staff
- * works in the directory it was launched in, a home the settings name by path
- * is the principal's choice, and a clone under `projects/` is a Paseo project,
- * and the chief of staff's registry, by its absolute path.
- */
-function legacyHomeMustStay(legacyHome: string): string | null {
-  const config = readConfigSync();
-  if (config === null) return "its config could not be read, so whether a chief of staff is running in it is unknown";
-  if (config.home.trim() === "") {
-    if (config.chiefAgentId !== "") {
-      return "a chief of staff is running in it; it moves on the first start after the chief of staff is released";
-    }
-  } else if (namesDirectory(config, legacyHome)) {
-    return "the settings name it as the home; choose another there to move it";
-  }
-  let clones: string[];
-  try {
-    clones = readdirSync(join(legacyHome, "projects")).filter((name) => !name.startsWith("."));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    clones = [];
-  }
-  if (clones.length > 0) {
-    return `projects/ holds clones Paseo knows by path (${clones.join(", ")}); to move it, move it by hand and name the new place as the home in the settings`;
-  }
-  return null;
-}
-
-/** Whether the home the config names is `directory`; a home it cannot resolve is not. */
-function namesDirectory(config: ChiefOfStaffConfig, directory: string): boolean {
-  try {
-    return resolveHome(config) === resolve(directory);
-  } catch {
-    return false;
-  }
-}
-
 function parseConfig(raw: string): ChiefOfStaffConfig {
   let json: unknown;
   try {
@@ -113,21 +50,6 @@ function parseConfig(raw: string): ChiefOfStaffConfig {
     return ChiefOfStaffConfigSchema.parse({});
   }
   return parsed.data;
-}
-
-/**
- * The saved config — from the legacy directory too, since this runs before the
- * move; null when it cannot be read at all, the defaults when there is none.
- */
-function readConfigSync(): ChiefOfStaffConfig | null {
-  const path = configPath();
-  if (!existsSync(path)) return ChiefOfStaffConfigSchema.parse({});
-  try {
-    return parseConfig(readFileSync(path, "utf8"));
-  } catch (error) {
-    console.error(`[chief-of-staff] could not read ${path}:`, error);
-    return null;
-  }
 }
 
 /**

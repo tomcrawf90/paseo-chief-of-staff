@@ -1,8 +1,8 @@
 /**
  * The chief of staff's charter: the `AGENTS.md` written into its home.
  *
- * The charter is the port of Chief of Staff's operating contract — the part of that
- * distro that is behaviour rather than plumbing. Everything it did with tmux
+ * The charter is a port of the upstream agent distro's operating contract (see the README's
+ * Origin) — the part of that distro that is behaviour rather than plumbing. Everything it did with tmux
  * panes, treehouse worktrees, a bash watcher and status files is done with
  * Paseo's own tools, which every Paseo agent already has: `create_workspace`
  * makes the worktree, `create_agent` starts the worker in it, Paseo's finish

@@ -70,8 +70,8 @@ export const BacklogSectionSchema = z.enum(["in-flight", "queued", "done"]);
 export type BacklogSection = z.infer<typeof BacklogSectionSchema>;
 
 /**
- * One of the principal's likely answers to a held item, written by the first
- * chief on its backlog line as `(actions: <label> => <prompt> | …)`: the card
+ * One of the principal's likely answers to a held item, written by the chief
+ * of staff on its backlog line as `(actions: <label> => <prompt> | …)`: the card
  * draws the label as a button that sends the prompt.
  */
 export const CardActionSchema = z.object({
