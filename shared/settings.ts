@@ -2,7 +2,7 @@
  * How the board is drawn, for this daemon's clients: a host settings document
  * the app reads and writes on its own. None of it means anything to the
  * daemon, which is why it is not in `config.json` — see "Which side owns a
- * persisted value" in the root AGENTS.md.
+ * persisted value" in docs/paseo-plugin-constraints.md.
  */
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";

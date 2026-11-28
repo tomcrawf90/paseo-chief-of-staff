@@ -23,7 +23,7 @@
  * flag anyway.
  *
  * The SDK has no call for clearing attention, so it goes over the plugin's own
- * channel (`daemon-session.ts`), as `markChiefSeen` does — Paseo's internal
+ * channel (`daemon-session.ts`) — Paseo's internal
  * message format, not an interface. A failure is logged and changes nothing
  * but the sidebar.
  */

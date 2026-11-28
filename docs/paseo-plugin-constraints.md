@@ -67,7 +67,8 @@ copied. A file moves by hard link and unlink, so a writer racing the move is nev
 reads and writes each file through `dataPath(entry)` — the new place when it has the file or neither
 does, the old one when only it does, which is only after that file's move failed — so the copy in use
 is always the one the next start keeps, and no edit made in the meantime can be superseded. A file that moves is referenced by absolute path somewhere else only in `launchd-jobs` (the
-plists) and `firstmate` (a default home holding clones); both plugin AGENTS.md say what they do.
+plists) and this plugin (a default home holding clones); this repository's `AGENTS.md`, under *The
+home*, says what it does.
 
 `github-board` splits exactly on that line: the repository filter, the prompt templates and the
 detail panel's width are drawn and nothing else, so they are settings documents; the `gh` login and
@@ -108,7 +109,8 @@ server-side `read()` arrived with the 0.9 SDK, after that split was made; nothin
   `document` and `window` are type errors everywhere by default. That one module declares the narrow
   shape of each global it uses, gates every export on `Platform.OS`, and gives native the
   alternative or a no-op — see `github-board/client/web.ts`, which owns the document-level pointer
-  tracking the detail panel's resize handle needs on web.
+  tracking the detail panel's resize handle needs on web. This plugin has no `client/web.ts` now: the
+  chat that needed one was removed, and nothing else here touches a browser global.
 - **Opening a URL is not one of those globals any more.** `openExternalUrl` from
   `@getpaseo/plugin/client` reaches the same platform opener Paseo's own links go through, on every
   platform. It used to be hand-rolled in two copies of `client/web.ts`, because `Linking.openURL` is
@@ -151,8 +153,8 @@ server-side `read()` arrived with the 0.9 SDK, after that split was made; nothin
   phone backgrounded, the Mac asleep, a network change — the app disposes that host's plugins, and it
   evaluates the bundle afresh when the connection returns, so every module-scope variable starts over.
   The bundle is evaluated with an indirect `eval` in the app's global scope, so a slot on `globalThis`
-  under a `Symbol.for` key is still there for the new evaluation: `firstmate/client/draft.ts` keeps the
-  chat's unsent message that way, for the life of the app.
+  under a `Symbol.for` key is still there for the new evaluation: this plugin's `client/draft.ts` keeps
+  the held cards' unsent answers that way, for the life of the app.
 - **`paseo.agents.subscribe()` alone hears nothing.** Since 0.9 it is a local listener fed only by
   an observation the same API instance opened with `agents.list({ subscribe: {} })`, and the app's
   own observations do not reach it. Since 0.11 the app gives each installed plugin **one**
@@ -167,7 +169,7 @@ server-side `read()` arrived with the 0.9 SDK, after that split was made; nothin
   `PluginServerContext` has none, so a timer started in the server entry cannot reach Paseo on its own.
   Every handler and hook receives the same object, though — the plugin process creates one `PaseoApi`
   and hands it to all of them — so keeping the first one seen is sound; until something calls in after
-  a start, the timer has to wait. See `firstmate/server/watch-service.ts`.
+  a start, the timer has to wait. See this plugin's `server/watch-service.ts`.
 - **Subscribe to lifecycle hooks with `addHook` and the dotted names, not `on` or `before`.** Paseo
   0.15 renamed every hook — `agent.turn_ended` is `agent.turn.after`, `agent.turn_started` is
   `agent.turn.before`, `agent.created` is `agent.create.after`, and so on; `legacyEvents` in the SDK's
@@ -180,7 +182,7 @@ server-side `read()` arrived with the 0.9 SDK, after that split was made; nothin
 - **Paseo's `<paseo-system>` notes never reach a timeline.** The daemon drops a user message that is a
   whole `<paseo-system>` envelope — a finish note, a schedule fire, a chat mention — before recording
   it, so a timeline fetch and `paseo logs` omit it, though the provider's own
-  session has it. Code that reacts to one has to go by what caused it; see `firstmate/server/crew-seen.ts`.
+  session has it. Code that reacts to one has to go by what caused it; see this plugin's `server/worker-seen.ts`.
 - **`useWorkspace` and `useAgent` work only inside workspace panels.** Called from a sidebar surface
   they throw "Plugin state hooks must run inside a workspace panel" on mount, and the surface renders
   that error instead of itself. A surface reads workspaces and agents through `usePaseo()` — see
@@ -194,8 +196,8 @@ server-side `read()` arrived with the 0.9 SDK, after that split was made; nothin
   host's `TextInput` does not hand over pasted images. On the web renderer — desktop and browsers,
   phone browsers included — `client/web.ts` can create an `<input type="file">` and listen for paste
   and drop on a view's element. Nor is Paseo's composer embeddable: composer pills and attachment
-  sources feed Paseo's own. `firstmate/AGENTS.md` records what the chat built instead, and the shapes
-  Paseo sends images and files in.
+  sources feed Paseo's own. This plugin once built its own chat with web-only attachments; it was
+  removed, and attachments to the chief of staff now go through its tab in Paseo.
 - **Another host is reachable from the client, but only as Paseo.** `useHosts()` lists every host the
   app is configured with, and `getPaseoClient(serverId)` borrows the app's own connection to one as
   an ordinary `PaseoApi` — projects, workspaces, agents, providers, terminals — whether or not the
@@ -221,8 +223,8 @@ server-side `read()` arrived with the 0.9 SDK, after that split was made; nothin
 `requirements.paseo` means `<0.8.0`**, so 0.8 rejects the plugin outright with a link to the
 migration guide — adding the field is part of migrating, not a substitute for it. A plugin here
 declares `>=0.11.0` once it draws with 0.11's screen and sidebar API, and `>=0.9.0` until then;
-`github-board` declares `>=0.13.0`, the first Paseo to take an inline SVG icon; `herald` and
-`firstmate` declare `>=0.16.0`, the first Paseo whose SDK types both `addHook` and `wholeTurns`.
+`github-board` declares `>=0.13.0`, the first Paseo to take an inline SVG icon; `herald` and this
+plugin declare `>=0.16.0`, the first Paseo whose SDK types both `addHook` and `wholeTurns`.
 
 **The manifest may only carry what the *oldest* declared version accepts.** `PluginManifestSchema`
 is `.strict()` in every Paseo before 0.11.0, so a key one version added is a load failure on every
@@ -244,82 +246,58 @@ optional.
 
 ## npm packages
 
-Every plugin here publishes to npm under the `@gpambrozio` scope as `@gpambrozio/paseo-<id>`, which is
-how Paseo 0.9 installs them: the daemon writes a throwaway `package.json`, runs `npm install
---ignore-scripts --legacy-peer-deps --omit=dev`, and loads the plugin out of `node_modules`. **That
-means `devDependencies` and `peerDependencies` are never installed on a user's machine, and npm
-lifecycle scripts never run.** Everything these plugins import at runtime the host provides, so
-every dependency is a devDependency and `dependencies` stays empty; anything moved into
-`dependencies` is downloaded onto every user's daemon for nothing.
+**This plugin is private and not published to npm**; it is installed from a directory. What follows
+is upstream practice, kept because the install-time import check applies to any plugin and because
+the layout here still follows it.
 
-`files` in each `package.json` is what ships — the manifest, the two entries, `client/`, `server/`,
-`shared/`, the changelog, minus `**/*.test.ts`; `firstmate` adds `templates/`, the files it writes into
-its home, read at runtime rather than compiled in. npm adds `README.md` and `LICENSE` on its own, which
-is why each plugin folder carries its own copy of the repo's MIT `LICENSE`. **Run `npm pack
---dry-run` before publishing**; a new top-level directory is invisible to `files` and simply will
-not be in the tarball, and the plugin fails to load with no clue why.
+Upstream, every plugin published to npm under the `@gpambrozio` scope, which is how Paseo 0.9
+installs from npm: the daemon writes a throwaway `package.json`, runs `npm install --ignore-scripts
+--legacy-peer-deps --omit=dev`, and loads the plugin out of `node_modules`. **That means
+`devDependencies` and `peerDependencies` are never installed on a user's machine, and npm lifecycle
+scripts never run.** Everything these plugins import at runtime the host provides, so every
+dependency is a devDependency and `dependencies` stays empty.
 
-There is no build step. Paseo compiles the TypeScript itself, so the package is sources.
+`files` in `package.json` lists what a package would contain: the manifest, the two entries,
+`client/`, `server/`, `shared/`, the changelog, minus `**/*.test.ts`; this plugin adds `templates/`,
+the files it writes into its home, read at runtime rather than compiled in. A directory install does
+not read `files`, but `server/templates.test.ts` still checks that it names `templates/`.
+
+There is no build step. Paseo compiles the TypeScript itself, so the plugin is sources.
 
 **Reachable code may import only what the host provides, and neither `@getpaseo/client` nor
 `@getpaseo/protocol` is on that list.** The daemon's runtime-boundary plugin resolves every import
 reachable from an entry, type imports included, and fails the *install* when one is missing:
 `Could not resolve type dependency`. A directory or Git install never shows it, because
 `npm install` in the folder has already put the whole SDK on disk and `--omit=dev` on an npm
-install has not — `server/sdk-types.ts` imports `@getpaseo/client` in every plugin and is fine only
-because nothing imports *it*.
+install has not. `server/sdk-types.ts` imports `@getpaseo/client` and is fine only because nothing
+imports *it*.
 
 When reachable code needs a Paseo type, project it out of `@getpaseo/plugin`, which re-declares
 them structurally: `herald/server/host-types.ts` takes `PaseoApi` from `PluginHandlerContext` and
-`AgentTimelineItem` and `AgentPermissionRequest` from `PluginLifecycleEvents`. Herald shipped
-0.2.1, 0.2.2 and 0.2.3 broken this way and no typecheck, test or `npm pack` noticed — 0.2.3
-because the build stops at the *first* unresolved import, so the second one only appeared once the
-first was fixed. Fixing one and re-installing is the loop; do not assume one error means one bug.
-`server/host-imports.test.ts` is the guard, duplicated in every plugin: it walks the graph from the
-entry points and fails on any crossing that is not host-injected, a Node builtin, or a real runtime
-`dependency`. It is why `github-board` has a test script at all. It cannot prove the install
-works — only the daemon resolving the real tree does that — so **before publishing anything whose
-imports moved, install the published package**, against a throwaway home so the user's own daemon
-is untouched:
+`AgentTimelineItem` and `AgentPermissionRequest` from `PluginLifecycleEvents`, and this plugin's
+`server/host-types.ts` does the same. Herald released 0.2.1, 0.2.2 and 0.2.3 broken this way and no
+typecheck, test or `npm pack` noticed; 0.2.3 because the build stops at the *first* unresolved
+import, so the second one only appeared once the first was fixed. Fixing one and re-installing is the
+loop; do not assume one error means one bug. `server/host-imports.test.ts` is the guard: it walks the
+graph from the entry points and fails on any crossing that is not host-injected, a Node builtin, or a
+real runtime `dependency`. It cannot prove an install works; only the daemon resolving the real tree
+does that.
 
-```bash
-mkdir -p /tmp/paseo-check
-printf '%s' '{"version":1,"daemon":{"listen":"127.0.0.1:6799"},"pluginsEnabled":true}' \
-  > /tmp/paseo-check/config.json
-paseo daemon run --home /tmp/paseo-check &          # never restart the real one
-paseo plugin install npm:@gpambrozio/paseo-<id> --home /tmp/paseo-check
-paseo plugin ls --home /tmp/paseo-check             # want: status running
-```
-
-Every plugin here is installed from a *directory* pointing at a working clone, so installing one
-over itself on the real daemon would replace that with an npm copy. Use the throwaway home.
-
-**Publishing is npm trusted publishing (OIDC), so there is no npm token anywhere** — not in the
-repo, not in a secret. `.github/workflows/publish.yml` asks GitHub for a short-lived identity token
-via `permissions: id-token: write`, and each package names *that file, by path* as its trusted
-publisher on npmjs.com. Renaming or moving the workflow silently breaks every publish until
-every package is reconfigured, so treat its filename as an interface. The same mechanism attaches
-provenance to each release for free, because the repository and the packages are public.
-
-**A package npm has never seen cannot be published this way.** A trusted publisher is configured on
-an existing package's settings, so the first version of any *new* plugin has to go up by hand —
-`npm publish --otp=<code>` from the folder, with the account's second factor — and the trusted
-publisher is configured after it lands (`npm trust github <package> --workflow publish.yml`, or the
-web UI). See [npm/cli#8544](https://github.com/npm/cli/issues/8544), still open. That is a one-time
-cost per plugin, not per release.
+Upstream published through npm trusted publishing from a `publish.yml` workflow and cut a tagged
+release per plugin version. None of that exists here: the only workflow is `checks.yml`.
 
 ## The SDK dependency
 
-All six plugins now depend on the real published `@getpaseo/plugin`, pinned to an exact version —
+All six upstream plugins depended on the real published `@getpaseo/plugin`, pinned to an exact version —
 `0.11.0` for a plugin on 0.11's screen and sidebar API, `0.13.0` for `github-board`, whose GitHub
-logo is an inline SVG icon that SDK first types, `0.16.0` for `herald` and `firstmate`, which
+logo is an inline SVG icon that SDK first types, `0.16.0` for `herald` and this plugin, which
 subscribe with `addHook`, and older pins for the rest, at the time of
 writing. Pin it *exactly*: `npm install --save-dev` writes a caret, and a range here is the same bet
-on an unreleased shape that the prerelease trap below describes. `skills` used to ship a
+on an unreleased shape that the prerelease trap below describes. `skills` used to carry a
 hand-written `paseo-plugin.d.ts` shim instead; it was deleted in the 0.8 migration, because every
 new host API had to be hand-declared into it before it could be used.
 
-`@getpaseo/plugin` peer-depends on the *exact* `@getpaseo/client` and `@getpaseo/protocol` it ships
+`@getpaseo/plugin` peer-depends on the *exact* `@getpaseo/client` and `@getpaseo/protocol` it is built
 against, so all three move together: `npm install @getpaseo/plugin@<v> @getpaseo/client@<v>
 @getpaseo/protocol@<v>` in one command. Bumping one alone fails `ERESOLVE`.
 
@@ -332,10 +310,10 @@ buys nothing, and raising the floor with it restricts the plugins to a Paseo ver
 **A prerelease of the SDK is not the release, and nothing tells you when it stops matching.** The
 semver range in `paseo-plugin.json` is satisfied either way, the daemon loads the plugin, and
 `tsc` type-checks happily against whatever shape the pinned types happen to declare — so a
-contribution the shipped app has since redefined compiles clean and is rejected at runtime, in the
+contribution the released app has since redefined compiles clean and is rejected at runtime, in the
 app, where no log here shows it. `skills` sat on `0.8.0-beta.1` past the 0.8.0 release and lost its
 composer pill exactly that way. Pin a release, never a prerelease, and once the release of a
-prerelease you are on ships, move to it.
+prerelease you are on is out, move to it.
 
 Because `skipLibCheck: true` is set everywhere, an unresolvable `@getpaseo/client` import is
 swallowed silently and the entire Paseo API types as `any` — and `tsc` still exits 0, so a clean

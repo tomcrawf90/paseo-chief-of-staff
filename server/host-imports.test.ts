@@ -49,7 +49,7 @@ const ENTRY_POINTS = [
   "index.client.tsx",
 ];
 
-/** What the host injects. See "Plugin architecture" in the root AGENTS.md. */
+/** What the host injects. See "Plugin architecture" in docs/paseo-plugin-constraints.md. */
 const HOST_MODULES = new Set([
   "react",
   "react-native",

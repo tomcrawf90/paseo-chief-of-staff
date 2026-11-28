@@ -3,10 +3,9 @@
  *
  * A client bundle may import only the modules the host provides, so no
  * Markdown library is reachable, and the host has no renderer of its own to
- * lend. This covers what a chief of staff's reply actually uses — headings,
+ * lend. This covers what an agent's text actually uses — headings,
  * lists, fenced code, quotes, rules, pipe tables, and bold, code and links
- * inline, with the home's files it names linked (`./file-links`) — and
- * renders anything else as a plain paragraph. It is a trimmed copy of
+ * inline (`./file-links`) — and renders anything else as a plain paragraph. It is a trimmed copy of
  * `github-board/client/markdown.tsx`, without the HTML, `<details>` and image
  * handling an issue body needs and an agent's reply does not; there is no
  * workspace root to share one from.
