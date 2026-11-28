@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WORKER_LABELS } from "../shared/roster";
 import { readChiefOfStaffConfig, resolveHome, updateChiefOfStaffConfig } from "./config";
 import type { PaseoApi } from "./host-types";
-import { adoptChief, askChief, commandText, compactChief, launchChief, releaseChief, restartChief, restartNote } from "./chief";
+import { adoptChief, askChief, commandText, compactChief, isAdoptable, launchChief, releaseChief, restartChief, restartNote } from "./chief";
 import { prepareHome, readSuggestions } from "./home";
 import { TEMPLATES, readTemplate, withoutNotes } from "./templates";
 
@@ -235,5 +235,15 @@ describe("askChief", () => {
     const { paseo, sent } = fakePaseo({});
     await expect(askChief(paseo, { text: "hi" })).rejects.toThrow();
     expect(sent).toEqual([]);
+  });
+});
+
+describe("isAdoptable", () => {
+  it("offers a plain agent or a released chief of staff, never a worker or another plugin's agent", () => {
+    expect(isAdoptable({})).toBe(true);
+    expect(isAdoptable({ "chief-of-staff.role": "chief-of-staff" })).toBe(true);
+    expect(isAdoptable({ "chief-of-staff.role": "worker" })).toBe(false);
+    expect(isAdoptable({ "other-plugin.role": "coordinator" })).toBe(false);
+    expect(isAdoptable({ "paseo.parent-agent-id": "a1" })).toBe(true);
   });
 });

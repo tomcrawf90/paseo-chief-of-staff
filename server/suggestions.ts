@@ -7,7 +7,7 @@
  * contract between an agent and a parser. One line per suggestion, a short
  * label and the words the button sends:
  *
- *     - Land web#42 :: Merge https://github.com/you/web/pull/42, principal's word.
+ *     - Land web#42 :: Merge https://github.com/you/web/pull/42, please.
  *     - Review loop on web#42 :: Run a review loop on https://github.com/you/web/pull/42 until it is clean.
  *
  * Lenient about everything else: HTML comments are notes, any line without a
@@ -18,7 +18,7 @@
  * What the principal takes off the board is remembered in
  * `data/suggestions-dismissed.md`, in the same shape with the day it went:
  *
- *     - Land web#42 :: Merge https://github.com/you/web/pull/42, principal's word. (dismissed 2026-10-07)
+ *     - Land web#42 :: Merge https://github.com/you/web/pull/42, please. (dismissed 2026-10-07)
  *
  * and the board leaves out any suggestion whose prompt reads the same, so the
  * chief of staff rewriting its list from its records cannot bring one back. The

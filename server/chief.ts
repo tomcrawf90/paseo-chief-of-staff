@@ -172,12 +172,22 @@ export async function releaseChief(): Promise<ChiefOfStaffConfig> {
   return oneAtATime(() => updateChiefOfStaffConfig({ chiefAgentId: "" }));
 }
 
+/**
+ * Whether an agent with these labels may be adopted: never one of the team, and never an agent another
+ * plugin owns by a role label of its own (another coordinator or its workers). A released chief of staff,
+ * labelled `chief-of-staff.role=chief-of-staff`, may be adopted again.
+ */
+export function isAdoptable(labels: Readonly<Record<string, string>>): boolean {
+  return !Object.entries(labels).some(
+    ([key, value]) => key.endsWith(".role") && (key !== WORKER_LABELS.role || value === WORKER_LABELS.workerRole),
+  );
+}
+
 /** Every live agent that could be adopted, those already working in the home first. */
 export async function listCandidates(paseo: PaseoApi): Promise<{ home: string; agents: AgentSummary[] }> {
   const home = resolveHome(await readChiefOfStaffConfig());
   const agents = (await listAgents(paseo))
-    // A worker, or an agent another plugin owns by a role label of its own, is never a candidate.
-    .filter((agent) => !Object.keys(agent.labels).some((key) => key.endsWith(".role") && (key !== WORKER_LABELS.role || agent.labels[key] === WORKER_LABELS.workerRole)))
+    .filter((agent) => isAdoptable(agent.labels))
     .map(summarizeAgent)
     .sort((a, b) => {
       const inHome = Number(b.cwd === home) - Number(a.cwd === home);
