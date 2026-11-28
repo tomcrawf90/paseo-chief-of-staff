@@ -5,7 +5,7 @@
 // `3xl` — so FirstMate matches Paseo at its defaults, and following the setting, once the theme
 // carries it, is a change to this file alone.
 export const FONT_SIZE = {
-  /** Small capitals over a section, an attachment's size. */
+  /** Small capitals over a section. */
   micro: 11,
   /** Meta lines, counts, timestamps, tool lines, schedules. */
   caption: 12,
@@ -13,7 +13,7 @@ export const FONT_SIZE = {
   small: 13,
   /** Body text: a card's title, a reply, a file's name. */
   body: 14,
-  /** Text to read or write at length: the composer, a question, a Markdown file. */
+  /** Text to read or write at length: an answer box, a question, a Markdown file. */
   content: 15,
   /** A panel's title, a picker's rows, a radio mark. */
   subtitle: 16,

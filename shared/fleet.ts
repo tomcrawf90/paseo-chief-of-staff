@@ -9,7 +9,6 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
-import { CaptainMessageSchema } from "./attachments";
 
 /**
  * The labels a crewmate is created with. The charter tells the first mate to
@@ -130,7 +129,7 @@ export type Project = z.infer<typeof ProjectSchema>;
 
 /**
  * A next step the first mate suggests, from `data/suggestions.md`: a button's
- * label and what pressing it puts in the composer.
+ * label and the words pressing it sends.
  */
 export const SuggestionSchema = z.object({
   label: z.string(),
@@ -141,7 +140,7 @@ export type Suggestion = z.infer<typeof SuggestionSchema>;
 /**
  * How a watch message is told from the captain's words in a timeline: the plugin sends it with a
  * `messageId` starting with this, which the daemon records as the timeline item's `clientMessageId`.
- * Text alone cannot tell them apart — the captain can paste a watch block — so the chat folds a message
+ * Text alone cannot tell them apart — the captain can paste a watch block — so a timeline view folds a message
  * as a watch message only when it carries this id.
  */
 export const WATCH_MESSAGE_ID_PREFIX = "firstmate-watch-";
@@ -373,18 +372,6 @@ export const listCandidates = defineRpc({
 });
 
 /**
- * Marks the first mate as seen, the way looking at it in Paseo does: its
- * "finished" or "error" flag is cleared, so its workspace reads as done in
- * the sidebar. A first mate waiting on a permission keeps its flag — that is
- * the captain's prompt to answer it.
- */
-export const markMateSeen = defineRpc({
-  name: "firstmate.mate.seen",
-  input: z.object({}),
-  output: z.object({ cleared: z.boolean() }),
-});
-
-/**
  * Starts the first mate afresh: the current one is archived — its
  * conversation stays in Paseo's history — and a new one is launched in the
  * home with the same model, mode and thinking, told that it is taking over.
@@ -407,10 +394,12 @@ export const compactMate = defineRpc({
   output: z.object({ agentId: z.string() }),
 });
 
-/** Delivers the captain's words, and anything attached to them, to the first mate. */
+/** Delivers the captain's words to the first mate. */
 export const askMate = defineRpc({
   name: "firstmate.mate.ask",
-  input: CaptainMessageSchema,
+  input: z.object({
+    text: z.string().refine((text) => text.trim() !== "", { message: "Nothing to send: the message is empty." }),
+  }),
   output: z.object({ agentId: z.string() }),
 });
 

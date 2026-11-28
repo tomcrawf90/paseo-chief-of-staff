@@ -129,22 +129,3 @@ function parseBlocks(lines: string[]): Block[] {
   flush();
   return blocks;
 }
-
-/** Every piece of text the renderer draws inline, in order: everything but code blocks and rules. */
-export function inlineTexts(blocks: readonly Block[]): string[] {
-  return blocks.flatMap((block): string[] => {
-    switch (block.kind) {
-      case "heading":
-      case "paragraph":
-        return [block.text];
-      case "list":
-        return block.items.map((item) => item.text);
-      case "quote":
-        return inlineTexts(block.blocks);
-      case "table":
-        return [block.header, ...block.rows].flat();
-      default:
-        return [];
-    }
-  });
-}

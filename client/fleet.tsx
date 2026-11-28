@@ -1,14 +1,14 @@
 /**
- * The FirstMate surface: the conversation with the first mate beside the
- * board of its crew.
+ * The FirstMate surface: the board of the first mate's crew, with the first
+ * mate's quick actions above it. The conversation with the first mate happens
+ * in Paseo itself; the header's open button goes there.
  *
  * Everything on it comes from one RPC, `firstmate.fleet.load`, polled at the
- * interval in the display settings and refetched right after any action. The
- * chat reads the first mate's timeline directly and streams.
+ * interval in the display settings and refetched right after any action.
  *
- * The first mate's suggestions are buttons that send their words to it, as
- * the chat's Send would: a card beside the crew's columns on a wide layout, a
- * tab of their own on a phone, and nowhere at all while it has none. The home's
+ * The first mate's suggestions are buttons that send their words to it: a
+ * card beside the crew's columns on a wide layout, a tab of their own on a
+ * phone, and nowhere at all while it has none. The home's
  * watch scripts are a card after the columns, and on a phone the foot of the
  * Crew tab: they are looked at now and then, not acted on, so they get no tab.
  *
@@ -28,7 +28,6 @@ import {
   compareCharter,
   enableAgentTools,
   loadFleet,
-  markMateSeen,
   removeSuggestion,
   type ColumnId,
   type Fleet,
@@ -37,14 +36,12 @@ import {
 import { displaySettings, type DisplaySettings } from "../shared/settings";
 import { Board } from "./board";
 import { FilesView, type FilesRequest } from "./files";
-import { MateChat } from "./chat";
-import { captainMessage } from "./attachments";
 import { CrewmateView } from "./crewmate";
-import { agentStatusLabel, agentStatusTone, groupCards, orderedColumns, revealFilesPatch, shortPath } from "./format";
+import { agentStatusLabel, agentStatusTone, groupCards, orderedColumns, shortPath } from "./format";
 import { LaunchPanel } from "./launch";
+import { MateBar } from "./mate-bar";
 import { useMateSender } from "./mate-send";
 import type { MateAsk } from "./card-answer";
-import { ResizeHandle, clampShare } from "./resize-handle";
 import { SuggestionList } from "./suggestions";
 import { Banner, Chip, IconButton, Segmented, errorText } from "./ui";
 import { FONT_SIZE } from "./type-scale";
@@ -52,9 +49,9 @@ import { FONT_SIZE } from "./type-scale";
 export const FLEET_QUERY_KEY = ["firstmate", "fleet"] as const;
 
 let cachedFleet: Fleet | null = null;
-type Tab = "chat" | "suggestions" | "board" | "files";
-let cachedTab: Tab = "chat";
-/** What the right-hand pane shows on a wide layout: the crew, or the home's files. */
+type Tab = "suggestions" | "board" | "files";
+let cachedTab: Tab = "board";
+/** What the screen shows on a wide layout: the crew, or the home's files. */
 let cachedRightPane: "board" | "files" = "board";
 /** The crewmate shown in the board's place — card and transcript — by agent id. */
 let cachedWatching: string | null = null;
@@ -105,8 +102,6 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
   /** Drawn at once and saved behind, so a fold or a drag never waits on a round trip. */
   const [override, setOverride] = useState<Partial<DisplaySettings>>({});
   const values: DisplaySettings = { ...saved, ...override };
-  const [share, setShare] = useState<number | null>(null);
-  const [width, setWidth] = useState(0);
   const [tab, setTabState] = useState<Tab>(cachedTab);
   const [rightPane, setRightPaneState] = useState(cachedRightPane);
   const [watching, setWatchingState] = useState(cachedWatching);
@@ -124,13 +119,12 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
 
   const suggestionCount = data?.suggestions.length ?? 0;
   /**
-   * The Suggestions tab goes when the first mate clears its list, and the chat
-   * — where a suggestion would have led anyway — shows in its place, now and
-   * the next time the surface mounts.
+   * The Suggestions tab goes when the first mate clears its list, and the crew
+   * shows in its place, now and the next time the surface mounts.
    */
-  const shownTab: Tab = tab === "suggestions" && suggestionCount === 0 ? "chat" : tab;
+  const shownTab: Tab = tab === "suggestions" && suggestionCount === 0 ? "board" : tab;
   useEffect(() => {
-    if (data !== null && suggestionCount === 0 && tab === "suggestions") setTab("chat");
+    if (data !== null && suggestionCount === 0 && tab === "suggestions") setTab("board");
   }, [data, suggestionCount, tab]);
 
   /**
@@ -228,14 +222,6 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
       spacer: { flex: 1 },
       meta: { color: colors.foregroundMuted, fontSize: FONT_SIZE.small },
       banners: { paddingHorizontal: compact ? 12 : 16, paddingTop: 8, gap: 6 },
-      split: { flex: 1, minHeight: 0, flexDirection: "row" as const },
-      rail: {
-        width: 40,
-        alignItems: "center" as const,
-        paddingTop: 10,
-        backgroundColor: colors.surface1,
-        borderColor: colors.border,
-      },
       tabs: {
         flexDirection: "row" as const,
         margin: 10,
@@ -254,46 +240,24 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
   }, [theme, compact]);
 
   const mate = data?.mate ?? null;
-  /** The chat's own sender, so a suggestion goes out exactly as a typed message does. */
+  /** One message to the first mate at a time, shared with the quick actions and the panels. */
   const mateSender = useMateSender(mate?.id ?? "");
-
-  /**
-   * While this surface is open the captain is looking at the first mate, so
-   * its "finished" flag is cleared the way opening it in Paseo would clear it,
-   * and its workspace reads as done in the sidebar. Keyed by `updatedAt`, so a
-   * turn that ends while the panel is open is cleared too, and a clear that
-   * failed is not retried until something changes. A pending permission is
-   * left flagged; the server checks that again.
-   */
-  const markSeen = useRpc(markMateSeen);
-  const unseen =
-    mate !== null && mate.requiresAttention && mate.pendingPermissions === 0 ? `${mate.id}:${mate.updatedAt}` : null;
-  useEffect(() => {
-    if (unseen === null) return;
-    markSeen({})
-      .then((result) => {
-        if (result.cleared) refresh();
-      })
-      .catch((caught: unknown) => {
-        console.warn("[firstmate] could not mark the first mate as seen:", caught);
-      });
-  }, [unseen, markSeen, refresh]);
 
   const openMate =
     mate === null || navigation === undefined ? null : () => navigation.openAgent({ agentId: mate.id });
 
   /**
    * A suggestion, a card's action or a held card's answer is sent to the first
-   * mate at once, through the chat's own path, and the chat comes into view to
-   * show it going out. The draft the captain was typing is left as it was.
-   * While a message is on its way the buttons are disabled, and a press that
-   * still gets through is refused by the sender, so a double press sends once.
+   * mate at once, and a toast says so once the daemon has it; the reply is in
+   * Paseo. While a message is on its way the buttons are disabled, and a press
+   * that still gets through is refused by the sender, so a double press sends once.
    */
   function tellMate(text: string, onFailure?: () => void, onSent?: () => void): boolean {
-    if (mate === null || !mateSender.send(captainMessage(text, []), onFailure, onSent)) return false;
-    if (compact) setTab("chat");
-    else if (values.chatCollapsed) save({ chatCollapsed: false });
-    return true;
+    if (mate === null) return false;
+    return mateSender.send(text, onFailure, () => {
+      toast.show("Sent to the first mate.", { variant: "success" });
+      onSent?.();
+    });
   }
   const toMate: MateAsk = { sending: mateSender.sending, send: tellMate };
 
@@ -334,12 +298,10 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
       .finally(() => setEnabling(false));
   }
 
-  /** Shows the Files view — the tab on a phone, the right-hand pane on a wide layout, unhidden — with `path` open. */
+  /** Shows the Files view — the tab on a phone, the pane's Files switch on a wide layout — with `path` open. */
   function openFile(path: string): void {
     if (compact) setTab("files");
     else setRightPane("files");
-    const reveal = revealFilesPatch(compact, values.boardCollapsed);
-    if (reveal !== null) save(reveal);
     setFilesRequest({ path, at: Date.now() });
   }
 
@@ -404,21 +366,15 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
       />,
     );
   }
-  // The question itself is in the chat; the banner is for when the chat is
-  // out of sight — folded away, or behind the Crew tab on a phone.
-  const chatHidden = compact ? shownTab !== "chat" : values.chatCollapsed;
-  if (mate !== null && mate.pendingPermissions > 0 && chatHidden) {
+  // The question itself is answered in Paseo, where the conversation is.
+  if (mate !== null && mate.pendingPermissions > 0) {
     banners.push(
       <Banner
         key="permission"
         theme={theme}
         tone="warning"
         text="The first mate is waiting for your answer."
-        action={{
-          label: "Show",
-          icon: "MessageSquare",
-          onPress: () => (compact ? setTab("chat") : save({ chatCollapsed: false })),
-        }}
+        {...(openMate === null ? {} : { action: { label: "Answer in Paseo", icon: "ExternalLink", onPress: openMate } })}
       />,
     );
   }
@@ -449,7 +405,7 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
           <Chip theme={theme} text={`First mate · ${agentStatusLabel(mate)}`} color={agentStatusTone(theme, mate)} />
         )}
         <View style={styles.spacer} />
-        {!compact && mate !== null && data !== null && !values.boardCollapsed ? (
+        {!compact && mate !== null && data !== null ? (
           <Segmented
             theme={theme}
             value={rightPane}
@@ -459,22 +415,6 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
             ]}
             onChange={setRightPane}
           />
-        ) : null}
-        {!compact && mate !== null ? (
-          <>
-            <IconButton
-              icon={values.chatCollapsed ? "PanelLeftOpen" : "PanelLeftClose"}
-              label={values.chatCollapsed ? "Show the chat" : "Hide the chat"}
-              theme={theme}
-              onPress={() => save({ chatCollapsed: !values.chatCollapsed, boardCollapsed: false })}
-            />
-            <IconButton
-              icon={values.boardCollapsed ? "PanelRightOpen" : "PanelRightClose"}
-              label={values.boardCollapsed ? "Show the board" : "Hide the board"}
-              theme={theme}
-              onPress={() => save({ boardCollapsed: !values.boardCollapsed, chatCollapsed: false })}
-            />
-          </>
         ) : null}
         {openMate === null ? null : (
           <IconButton icon="ExternalLink" label="Open the first mate in Paseo" theme={theme} onPress={openMate} />
@@ -550,16 +490,6 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
       onReorder={(next: ColumnId[]) => save({ columnOrder: next })}
     />
   );
-  const chat = (
-    <MateChat
-      key={mate.id}
-      mate={mate}
-      theme={theme}
-      compact={compact}
-      onChanged={refresh}
-      onOpenFile={openFile}
-    />
-  );
   const crew =
     watching === null ? (
       board
@@ -579,11 +509,12 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
 
   if (compact) {
     const tabs: readonly Tab[] =
-      suggestionCount > 0 ? ["chat", "suggestions", "board", "files"] : ["chat", "board", "files"];
+      suggestionCount > 0 ? ["suggestions", "board", "files"] : ["board", "files"];
     return (
       <View style={styles.screen}>
         {header}
         {banners.length === 0 ? null : <View style={styles.banners}>{banners}</View>}
+        <MateBar mate={mate} theme={theme} compact onChanged={refresh} />
         <View style={styles.tabs}>
           {tabs.map((id) => (
             <Pressable
@@ -594,9 +525,7 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
               onPress={() => setTab(id)}
             >
               <Text style={[styles.tabText, shownTab === id ? styles.tabTextActive : null]} numberOfLines={1}>
-                {id === "chat"
-                  ? "First mate"
-                  : id === "suggestions"
+                {id === "suggestions"
                     ? "Suggestions"
                     : id === "board"
                       ? `Crew (${data.cards.length})`
@@ -606,9 +535,7 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
           ))}
         </View>
         <View style={{ flex: 1, minHeight: 0 }}>
-          {shownTab === "chat" ? (
-            chat
-          ) : shownTab === "suggestions" ? (
+          {shownTab === "suggestions" ? (
             <ScrollView contentContainerStyle={styles.suggestions}>
               <SuggestionList
                 suggestions={data.suggestions}
@@ -628,50 +555,13 @@ export function FleetSurface({ theme, layout, navigation }: PluginScreenProps) {
     );
   }
 
-  const chatShare = clampShare(share ?? values.chatWidthFraction);
   return (
     <View style={styles.screen}>
       {header}
       {banners.length === 0 ? null : <View style={styles.banners}>{banners}</View>}
-      <View style={styles.split} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-        {values.chatCollapsed ? (
-          <View style={[styles.rail, { borderRightWidth: 1 }]}>
-            <IconButton
-              icon="PanelLeftOpen"
-              label="Show the chat"
-              theme={theme}
-              onPress={() => save({ chatCollapsed: false })}
-            />
-          </View>
-        ) : (
-          <View style={values.boardCollapsed ? { flex: 1 } : { width: Math.round(chatShare * width) }}>{chat}</View>
-        )}
-        {values.chatCollapsed || values.boardCollapsed ? null : (
-          <ResizeHandle
-            theme={theme}
-            share={chatShare}
-            totalWidth={width}
-            onChange={setShare}
-            onCommit={(next) => {
-              save({ chatWidthFraction: next });
-              setShare(null);
-            }}
-          />
-        )}
-        {values.boardCollapsed ? (
-          <View style={[styles.rail, { borderLeftWidth: 1 }]}>
-            <IconButton
-              icon="PanelRightOpen"
-              label="Show the board"
-              theme={theme}
-              onPress={() => save({ boardCollapsed: false })}
-            />
-          </View>
-        ) : (
-          <View style={{ flex: 1, minWidth: 0 }}>
-            {rightPane === "board" ? crew : <FilesView theme={theme} compact={false} request={filesRequest} />}
-          </View>
-        )}
+      <MateBar mate={mate} theme={theme} compact={false} onChanged={refresh} />
+      <View style={{ flex: 1, minHeight: 0 }}>
+        {rightPane === "board" ? crew : <FilesView theme={theme} compact={false} request={filesRequest} />}
       </View>
     </View>
   );

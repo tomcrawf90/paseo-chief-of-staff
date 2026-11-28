@@ -1,9 +1,7 @@
 /**
  * A crewmate's timeline, turned into the rows the Watch view draws.
  *
- * The chat folds the first mate's machinery away, because the captain is
- * talking to it. Watching a crewmate is the opposite: the machinery is the
- * point, so this keeps the reasoning, every tool call with what it ran and
+ * Watching a crewmate is about the machinery, so this keeps the reasoning, every tool call with what it ran and
  * what came back, and the plan — the latest one only, since each update
  * restates the whole list.
  */

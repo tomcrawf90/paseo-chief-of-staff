@@ -1,5 +1,5 @@
 /**
- * Half-typed messages to the first mate, one per first mate.
+ * Half-typed text kept for the life of the app: a held card's answer, by card.
  *
  * Module scope is not enough to keep them. The app drops a plugin whenever
  * its host's connection drops — the phone going to the background, the Mac
@@ -7,17 +7,15 @@
  * connection is back, so every module-scope variable starts over and the
  * draft with it. The app evaluates the bundle in its own global scope, though,
  * so a slot on `globalThis` is still there for the new evaluation to find: a
- * draft lasts as long as the app does. The CHAT composer also persists text
- * through `chat-drafts`; card answers remain memory-only.
+ * draft lasts as long as the app does. Not written to disk.
  */
 export interface DraftStore {
   get(key: string): string;
   /** An empty draft is forgotten rather than kept. */
   set(key: string, text: string): void;
   /**
-   * Called after every `set`, so the chat on screen hears a change made by
-   * another — a failed send putting its text back after the chat that sent it
-   * was unmounted. Returns the unsubscribe.
+   * Called after every `set`, so a view on screen hears a change made by
+   * another. Returns the unsubscribe.
    */
   subscribe(listener: () => void): () => void;
 }
@@ -54,4 +52,3 @@ export function createDraftStore(root: object): DraftStore {
   };
 }
 
-export const drafts = createDraftStore(globalThis);

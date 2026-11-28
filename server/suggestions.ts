@@ -5,7 +5,7 @@
  * The first mate rewrites the file whenever the next steps change, and the
  * board reads it on every poll, so — like the backlog — the format is a
  * contract between an agent and a parser. One line per suggestion, a short
- * label and the words the button puts in the composer:
+ * label and the words the button sends:
  *
  *     - Land web#42 :: Merge https://github.com/you/web/pull/42, captain's word.
  *     - Review loop on web#42 :: Run a review loop on https://github.com/you/web/pull/42 until it is clean.

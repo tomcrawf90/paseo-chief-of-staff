@@ -1,7 +1,7 @@
 /**
  * What a card can say to the first mate: the actions it wrote on the item's
  * backlog line, and, on a held card, the captain's own answer. Both go out
- * through the board's sender — the chat's, as a suggestion does — so they
+ * through the board's sender, as a suggestion does, so they
  * share its one message at a time and its failure toast. Pure, apart from the
  * answer drafts kept on `globalThis`.
  */
@@ -45,14 +45,13 @@ export function answerText(card: FleetCard, typed: string): string | null {
 
 /**
  * Half-typed answers, by `answerKey`. A card remounts when it changes column —
- * a crewmate stopping moves it — and the surface unmounts on navigation, a
- * phone's switch to the chat after a send included, so an answer kept in
- * component state would be lost exactly while it is typed or on its way. The
- * chat's own draft store, on `globalThis`, so a lost connection keeps it too.
+ * a crewmate stopping moves it — and the surface unmounts on navigation, so an
+ * answer kept in component state would be lost exactly while it is typed or on
+ * its way. Kept on `globalThis` (see `./draft`), so a lost connection keeps it too.
  */
 export const answers: DraftStore = createDraftStore(globalThis);
 
-/** Prefixed, so a card's answer never shares a slot with a first mate's chat draft. */
+/** Prefixed, so a card's answer never shares a slot with anything else kept in the store. */
 export function answerKey(card: FleetCard): string {
   return `answer:${card.key}`;
 }

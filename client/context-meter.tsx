@@ -1,5 +1,5 @@
 /**
- * How full the first mate's context window is, drawn beside the chat's
+ * How full the first mate's context window is, drawn beside the quick-action
  * buttons the way Paseo's composer draws its own: a ring filling clockwise
  * from the top, coloured at the same thresholds, with the share and the
  * token counts in a tooltip.
@@ -18,7 +18,7 @@ import { Pressable, Text, View } from "react-native";
 import { contextPercent, contextTone, formatTokenCount } from "./format";
 import { FONT_SIZE } from "./type-scale";
 
-/** The icon size the chat's buttons use, and Paseo's stroke. */
+/** The icon size the quick-action buttons use, and Paseo's stroke. */
 const RING_SIZE = 14;
 const RING_STROKE = 2;
 

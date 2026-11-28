@@ -31,7 +31,7 @@ import { WatchRunner, type DeliveryOutcome } from "./watches";
 
 /**
  * Sends to the first mate only when Paseo says it is not mid-turn, asked afresh every time, under a
- * watch message id so the chat can tell it from the captain's words.
+ * watch message id so a timeline view can tell it from the captain's words.
  */
 export async function deliverToMate(paseo: PaseoApi | null, config: FirstmateConfig, text: string): Promise<DeliveryOutcome> {
   if (paseo === null) return "wait";

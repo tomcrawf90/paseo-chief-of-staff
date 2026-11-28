@@ -18,7 +18,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import { useMemo, type ReactNode } from "react";
 import { Text, View } from "react-native";
 
-import { inlineTokens, type FileLookup } from "./file-links";
+import { inlineTokens } from "./file-links";
 import { parseMarkdown, type Block } from "./markdown-parse";
 import { MONOSPACE } from "./ui";
 import { FONT_SIZE, lineHeightFor } from "./type-scale";
@@ -78,22 +78,16 @@ function useMarkdownStyles(theme: PluginTheme, fontSize: number): MarkdownStyles
   );
 }
 
-const noFiles: FileLookup = () => null;
-
-/** What a press on an inline link does, and which paths are files to link. */
+/** What a press on an inline link does. */
 interface InlineContext {
-  lookup: FileLookup;
   onOpenLink: (url: string) => void;
-  onOpenFile: ((path: string) => void) | null;
 }
 
 function renderInline(text: string, styles: MarkdownStyles, context: InlineContext): ReactNode[] {
   // `.map` rather than a loop, because a link's press handler closes over its
   // target and a closure made in a `for…of` body captures the binding's final
   // value under Hermes.
-  const { onOpenFile } = context;
-  const lookup = onOpenFile === null ? noFiles : context.lookup;
-  return inlineTokens(text, lookup).map((token, index) => {
+  return inlineTokens(text).map((token, index) => {
     switch (token.kind) {
       case "text":
         return token.text;
@@ -106,18 +100,6 @@ function renderInline(text: string, styles: MarkdownStyles, context: InlineConte
       case "bold":
         return (
           <Text key={index} style={styles.bold}>
-            {token.text}
-          </Text>
-        );
-      case "file":
-        return (
-          <Text
-            key={index}
-            accessibilityRole="link"
-            accessibilityHint={`Opens ${token.path} in Files`}
-            style={token.code ? [styles.inlineCode, styles.link] : styles.link}
-            onPress={() => onOpenFile?.(token.path)}
-          >
             {token.text}
           </Text>
         );
@@ -198,18 +180,13 @@ export function Markdown({
   theme,
   fontSize = FONT_SIZE.body,
   onOpenLink,
-  files = noFiles,
-  onOpenFile = null,
 }: {
   source: string;
   theme: PluginTheme;
   fontSize?: number;
   onOpenLink: (url: string) => void;
-  /** Which paths the text names are files in the home — see `./file-links`; none without `onOpenFile`. */
-  files?: FileLookup;
-  onOpenFile?: ((path: string) => void) | null;
 }) {
   const styles = useMarkdownStyles(theme, fontSize);
   const blocks = useMemo(() => parseMarkdown(source), [source]);
-  return <View style={{ gap: 6 }}>{renderBlocks(blocks, styles, { lookup: files, onOpenLink, onOpenFile })}</View>;
+  return <View style={{ gap: 6 }}>{renderBlocks(blocks, styles, { onOpenLink })}</View>;
 }

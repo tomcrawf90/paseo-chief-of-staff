@@ -2,7 +2,7 @@
  * The first mate's suggestions: one button per next step it wrote in
  * `data/suggestions.md`, each showing its label and the start of the words it
  * sends. Pressing one sends them to the first mate straight away; the caller
- * does that and brings the chat into view. Each has a trash button beside it,
+ * does that and says so once it has gone. Each has a trash button beside it,
  * which takes that one line out of the file without sending anything.
  *
  * A card cuts a long label to one line and its prompt to two. A chevron beside

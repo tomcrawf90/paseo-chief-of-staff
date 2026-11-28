@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -207,30 +207,11 @@ describe("compactMate", () => {
 });
 
 describe("askMate", () => {
-  it("sends the words alone, without interrupting, when nothing is attached", async () => {
+  it("sends the words, without interrupting", async () => {
     await updateFirstmateConfig({ mateAgentId: "old-mate" });
     const { paseo, sent } = fakePaseo({ "old-mate": { ...oldMate, status: "idle" } });
     await expect(askMate(paseo, { text: "  fix the login  " })).resolves.toBe("old-mate");
     expect(sent).toEqual([{ agentId: "old-mate", text: "fix the login", options: { activeTurnBehavior: "steer" } }]);
-  });
-
-  it("sends images as images and files as Paseo uploads, the way Paseo's composer does", async () => {
-    await updateFirstmateConfig({ mateAgentId: "old-mate" });
-    const { paseo, sent } = fakePaseo({ "old-mate": { ...oldMate, status: "idle" } });
-    const png = { data: Buffer.from("png bytes").toString("base64"), mimeType: "image/png" };
-    const notes = { fileName: "notes.txt", mimeType: "text/plain", data: Buffer.from("hello").toString("base64") };
-
-    await askMate(paseo, { text: "", images: [png], files: [notes] });
-
-    expect(sent).toHaveLength(1);
-    const options = sent[0]?.options ?? {};
-    expect(sent[0]?.text).toBe("");
-    expect(options.images).toEqual([png]);
-    expect(options.activeTurnBehavior).toBe("steer");
-    const [upload] = options.attachments as Array<Record<string, unknown>>;
-    expect(upload).toMatchObject({ type: "uploaded_file", fileName: "notes.txt", mimeType: "text/plain", size: 5 });
-    expect(String(upload?.path)).toBe(join(paseoHome, "uploads", String(upload?.id), "notes.txt"));
-    await expect(readFile(String(upload?.path), "utf8")).resolves.toBe("hello");
   });
 
   it("leaves a pressed suggestion on the list and out of the dismissed ones", async () => {
@@ -241,7 +222,7 @@ describe("askMate", () => {
     await writeFile(join(home, TEMPLATES.suggestions), "- Land :: Merge it\n");
     const dismissed = await readFile(join(home, TEMPLATES.suggestionsDismissed), "utf8");
 
-    // A card's press is the chat's own send of its prompt.
+    // A suggestion's press sends its prompt as the principal's message.
     const { paseo, sent } = fakePaseo({ "old-mate": { ...oldMate, status: "idle" } });
     await askMate(paseo, { text: "Merge it" });
 
@@ -250,11 +231,9 @@ describe("askMate", () => {
     expect(await readFile(join(home, TEMPLATES.suggestionsDismissed), "utf8")).toBe(dismissed);
   });
 
-  it("writes nothing when there is no first mate to send to", async () => {
+  it("sends nothing when there is no first mate to send to", async () => {
     const { paseo, sent } = fakePaseo({});
-    const notes = { fileName: "notes.txt", mimeType: "text/plain", data: "aGVsbG8=" };
-    await expect(askMate(paseo, { text: "hi", files: [notes] })).rejects.toThrow();
+    await expect(askMate(paseo, { text: "hi" })).rejects.toThrow();
     expect(sent).toEqual([]);
-    await expect(readdir(join(paseoHome, "uploads"))).rejects.toThrow("ENOENT");
   });
 });

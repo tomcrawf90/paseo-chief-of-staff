@@ -20,13 +20,6 @@ export const displaySettings = defineSettings({
     columnOrder: z.array(z.string()).default([...COLUMN_IDS]),
     /** Columns folded down to a narrow strip. */
     collapsedColumns: z.array(z.string()).default([]),
-    /**
-     * The chat pane's share of the surface's width. A share rather than pixels,
-     * because it was chosen against one window and has to survive another.
-     */
-    chatWidthFraction: z.number().min(0.2).max(0.8).default(0.36),
-    chatCollapsed: z.boolean().default(false),
-    boardCollapsed: z.boolean().default(false),
     pollSeconds: z.number().int().min(1).max(120).default(5),
   }),
 });

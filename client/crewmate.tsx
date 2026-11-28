@@ -4,8 +4,8 @@
  * reasoning, each tool call and what came back, its plan, and anything it is
  * waiting on, answered here.
  *
- * It takes the board's place — the right-hand pane, or the Crew tab on a
- * phone — so the chat with the first mate stays beside it. Paseo's own view of
+ * It takes the board's place — the screen's pane, or the Crew tab on a
+ * phone — so the first mate's quick actions stay above it. Paseo's own view of
  * the agent is one press away, for what this leaves out: attachments, the
  * model and mode pickers, the full history.
  */

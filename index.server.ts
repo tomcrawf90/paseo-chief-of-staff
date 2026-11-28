@@ -1,5 +1,3 @@
-import { readChatDraft, writeChatDraft } from "./server/drafts";
-import { readChatDraft as readChatDraftRpc, writeChatDraft as writeChatDraftRpc } from "./shared/drafts";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 
 import { migrateLegacyFiles, readFirstmateConfig, resolveHome, updateFirstmateConfig } from "./server/config";
@@ -14,7 +12,7 @@ import {
 } from "./server/crew";
 import { registerCrewSeen } from "./server/crew-seen";
 import { ReportCache, loadFleet, readAgentTools } from "./server/fleet";
-import { findFiles, listDirectory, readTextFile, requireHome, writeTextFile } from "./server/files";
+import { listDirectory, readTextFile, requireHome, writeTextFile } from "./server/files";
 import { CHARTER_FILE, NEW_CHARTER_FILE, acknowledgeCharter, writeNewCharter } from "./server/charter-file";
 import { isHomeReady, prepareHome, removeSuggestion } from "./server/home";
 import {
@@ -24,7 +22,6 @@ import {
   compactMate,
   launchMate,
   listCandidates,
-  markMateSeen,
   releaseMate,
   restartMate,
 } from "./server/mate";
@@ -41,7 +38,6 @@ import {
   launchMate as launchMateRpc,
   listCandidates as listCandidatesRpc,
   loadFleet as loadFleetRpc,
-  markMateSeen as markMateSeenRpc,
   readConfig,
   relaunchCrew as relaunchCrewRpc,
   releaseMate as releaseMateRpc,
@@ -51,14 +47,12 @@ import {
   toggleWatch,
   writeConfig,
 } from "./shared/fleet";
-import { findHomeFiles, listHomeFiles, readHomeFile, writeHomeFile } from "./shared/files";
+import { listHomeFiles, readHomeFile, writeHomeFile } from "./shared/files";
 import { startWatches } from "./server/watch-service";
 import { displaySettings } from "./shared/settings";
 
 export default function contribute(server: PluginServerContext) {
   migrateLegacyFiles();
-  server.handle(readChatDraftRpc, async ({ agentId }) => ({ text: await readChatDraft(agentId) }));
-  server.handle(writeChatDraftRpc, async ({ agentId, text }) => { await writeChatDraft(agentId, text); return {}; });
   const reports = new ReportCache();
   const steers = new CaptainSteers();
   // The scripts in the home's watches/ folder, run on their schedules; see server/watches.ts.
@@ -100,7 +94,6 @@ export default function contribute(server: PluginServerContext) {
   server.handle(askMateCommandRpc, async ({ command, args }, { paseo }) => ({
     agentId: await askMate(paseo, { text: await commandText(command, args) }),
   }));
-  server.handle(markMateSeenRpc, (_input, { paseo }) => markMateSeen(paseo));
   server.handle(toggleWatch, async ({ name, enabled }, { paseo }) => {
     watches.remember(paseo);
     await watches.toggle(name, enabled);
@@ -132,7 +125,6 @@ export default function contribute(server: PluginServerContext) {
     return { home: root, ...(await listDirectory(root, path)) };
   });
   server.handle(readHomeFile, async ({ path }) => readTextFile(await home(), path));
-  server.handle(findHomeFiles, async ({ paths }) => ({ files: await findFiles(await home(), paths) }));
   server.handle(writeHomeFile, async (input) => {
     const written = await writeTextFile(await home(), input);
     // The charter's source, saved in the panel, reaches AGENTS.md at once rather than at the next reload.

@@ -1,7 +1,7 @@
 /**
  * The first mate's context, and the two things to do about it: compact it,
- * or restart the first mate from scratch. Sits at the end of the chat's
- * button row.
+ * or restart the first mate from scratch. Sits at the end of the screen's
+ * quick-action row (`./mate-bar`).
  *
  * Restart asks first, in a host `Modal`: it ends the conversation. The records
  * carry over, the old conversation stays readable in Paseo, and the crewmates

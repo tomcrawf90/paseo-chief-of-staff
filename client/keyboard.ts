@@ -4,7 +4,7 @@
  *
  * Paseo moves its own composer with `react-native-keyboard-controller`, which
  * is not among the modules a plugin may import, and a plugin surface is not
- * resized when the keyboard opens — so the chat's composer disappeared under
+ * resized when the keyboard opens — so an editor at the bottom disappeared under
  * it. React Native's `KeyboardAvoidingView` is importable but measures itself
  * against its parent, which inside the host's screen needs an offset nobody
  * here can know. This measures the view in window coordinates instead, the

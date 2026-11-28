@@ -1,6 +1,5 @@
 /**
- * What an agent is waiting on — the first mate in the chat, a crewmate in the
- * Watch view — answered in the panel.
+ * What a crewmate is waiting on, in the Watch view, answered in the panel.
  *
  * An agent that asks the captain something — Claude's AskUserQuestion — or
  * wants a permission is stopped on a pending permission request, and until

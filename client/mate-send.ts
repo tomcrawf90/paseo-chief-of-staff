@@ -1,20 +1,19 @@
 /**
- * Sending the captain's words to the first mate. The chat's Send, Bearings
- * and Ahoy, and a suggestion's button all go through here, so they share one
- * message in flight at a time per first mate, and a failure is reported the
- * same way whichever sent it. What the first mate does with a message that
- * arrives mid-turn is the daemon's (`server/send.ts`); what the captain sees
- * go out is the transcript, which echoes the message like any other.
+ * Sending the captain's words to the first mate. Bearings and Ahoy, a
+ * suggestion's button and a card's actions all go through here, so they share
+ * one message in flight at a time per first mate, and a failure is reported
+ * the same way whichever sent it. What the first mate does with a message that
+ * arrives mid-turn is the daemon's (`server/send.ts`); the conversation itself
+ * is in Paseo, where the message shows up like any other.
  *
  * The gate is in module scope, not component state, so it is shared by the
- * chat and the surface, and a phone switching tabs mid-send — which unmounts
- * the chat — cannot send a second message behind the first.
+ * screen and the panels, and a phone switching tabs mid-send cannot send a
+ * second message behind the first.
  */
 import { useRpc } from "@getpaseo/plugin/client";
 import { useToast } from "@getpaseo/plugin/client/react-native";
 import { useSyncExternalStore } from "react";
 
-import type { CaptainMessage } from "../shared/attachments";
 import { askMate, askMateCommand, type MateCommand } from "../shared/fleet";
 import { errorText } from "./format";
 
@@ -70,13 +69,12 @@ export interface MateSender {
   sending: boolean;
   /**
    * Sends a message, unless one is already on its way; false when refused. A
-   * failure is shown as a toast, then `onFailure` runs — the chat's Send puts
-   * its text back there. `onSent` runs once the daemon has taken it, for a
-   * caller with no transcript in view to show it.
+   * failure is shown as a toast, then `onFailure` runs. `onSent` runs once the
+   * daemon has taken it.
    */
-  send: (message: CaptainMessage, onFailure?: () => void, onSent?: () => void) => boolean;
+  send: (text: string, onFailure?: () => void, onSent?: () => void) => boolean;
   /** Bearings or Ahoy, worded on the daemon; refused and reported like `send`. */
-  command: (command: MateCommand) => boolean;
+  command: (command: MateCommand, onSent?: () => void) => boolean;
 }
 
 export function useMateSender(mateId: string): MateSender {
@@ -101,7 +99,7 @@ export function useMateSender(mateId: string): MateSender {
 
   return {
     sending,
-    send: (message, onFailure, onSent) => deliver(() => ask(message), onFailure, onSent),
-    command: (command) => deliver(() => askCommand({ command, args: "" })),
+    send: (text, onFailure, onSent) => deliver(() => ask({ text: text.trim() }), onFailure, onSent),
+    command: (command, onSent) => deliver(() => askCommand({ command, args: "" }), undefined, onSent),
   };
 }

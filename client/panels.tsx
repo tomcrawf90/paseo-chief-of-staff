@@ -23,7 +23,6 @@ import { ScrollView, Text, View } from "react-native";
 
 import { askMate, type FleetCard } from "../shared/fleet";
 import { displaySettings } from "../shared/settings";
-import { captainMessage } from "./attachments";
 import { CrewCard } from "./card";
 import type { MateAsk } from "./card-answer";
 import { FLEET_QUERY_KEY, useFleet } from "./fleet";
@@ -57,8 +56,8 @@ function PanelBody({
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   /**
-   * The board's sender, so a card's action or answer here goes out exactly as it does on the board —
-   * with a toast once it has, since the chat that would show it go out is not in view.
+   * The board's sender, so a card's action or answer here goes out exactly as it does on the board,
+   * with a toast once it has.
    */
   const mateSender = useMateSender(fleet.data?.mate?.id ?? "");
 
@@ -101,7 +100,7 @@ function PanelBody({
       : {
           sending: mateSender.sending,
           send: (text, onFailure, onSent) =>
-            mateSender.send(captainMessage(text, []), onFailure, () => {
+            mateSender.send(text, onFailure, () => {
               toast.show("Sent to the first mate.", { variant: "success" });
               onSent?.();
             }),
