@@ -140,8 +140,9 @@ describe("prepareHome and the charter", () => {
     expect(agents).not.toContain("chief-of-staff-charter");
     expect(fingerprint(await read(home, CHARTER_FILE))).toBe(fingerprint(await readTemplate(TEMPLATES.charter)));
     // Pinned so a charter change is deliberate: every untouched home follows it, and every edited one is
-    // offered it as charter.new.md. e0b749cb695c5df6 was the charter as it moved into templates/; 96f8800890f05f64 is Chief of Staff's first.
-    expect(fingerprint(await readTemplate(TEMPLATES.charter))).toBe("96f8800890f05f64");
+    // offered it as charter.new.md. e0b749cb695c5df6 was the charter as it moved into templates/; 96f8800890f05f64 is Chief of Staff's first;
+    // 531de0e24e308ce5 encourages workers' in-session sub-agents.
+    expect(fingerprint(await readTemplate(TEMPLATES.charter))).toBe("531de0e24e308ce5");
 
     await editCopy(home, "# My chief of staff\n\n<!-- a note to myself -->\nYour home is {{home}}; keep it tidy.");
     await prepareHome(home, ChiefOfStaffConfigSchema.parse({}));

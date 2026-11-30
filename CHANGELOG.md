@@ -3,6 +3,14 @@
 Chief of Staff's own history. It started as a fork of FirstMate 0.5.0; that plugin's changelog
 is upstream, at <https://github.com/gpambrozio/paseo-plugins/blob/main/firstmate/CHANGELOG.md>.
 
+## [Unreleased]
+
+- The worker brief in the charter now encourages in-session sub-agents for parts of a task, one role
+  each with a model chosen by the role, and asks for them in the worker's final report. A worker still
+  never hands its whole task on and never creates Paseo agents or workspaces. The chief of staff is
+  told to expect and allow them. An untouched `data/charter.md` picks this up on the next reload; an
+  edited one gets `data/charter.new.md` and the board's Compare notice.
+
 ## [0.1.0]
 
 - Forked from FirstMate 0.5.0 as a standalone, private plugin with the id `chief-of-staff`. It
