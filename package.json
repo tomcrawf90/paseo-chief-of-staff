@@ -1,6 +1,6 @@
 {
   "name": "chief-of-staff",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Paseo plugin: a chief of staff agent that runs a team of Paseo agents in their own worktrees, with a live board of the team.",
   "license": "MIT",

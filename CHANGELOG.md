@@ -3,7 +3,7 @@
 Chief of Staff's own history. It started as a fork of FirstMate 0.5.0; that plugin's changelog
 is upstream, at <https://github.com/gpambrozio/paseo-plugins/blob/main/firstmate/CHANGELOG.md>.
 
-## [Unreleased]
+## [0.2.0] - 2026-11-30
 
 - The worker brief in the charter now encourages in-session sub-agents for parts of a task,
   one role each, with the model picked by the role, passed the worker's limits, and named in
