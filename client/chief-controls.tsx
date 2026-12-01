@@ -29,7 +29,7 @@ export function ChiefControls({
   restartable = true,
   onChanged,
 }: {
-  /** Drawn first in the group: the microphone, so it sits beside Compact (`./dictation`). */
+  /** Drawn first in the group: the microphone and Talk, so they sit beside Compact (`./dictation`, `./talk`). */
   leading?: ReactNode;
   theme: PluginTheme;
   compact: boolean;

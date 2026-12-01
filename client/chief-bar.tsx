@@ -2,15 +2,16 @@
  * The chief of staff's quick actions, in a row under the screen's header: Status
  * and Recap, then the microphone and Talk (`./talk`), its context meter, Compact
  * and Restart, and under them the box dictated words land in (`./dictation`).
+ * The conversation itself happens in Paseo, so a request sent from here shows
+ * up there; a toast says it has gone.
+ *
  * Docked beside the chief of staff's tab, the row leaves out the microphone,
  * Talk and Restart: the composer beside it has Paseo's own dictation and voice
  * mode, and a restart would archive the agent the panel belongs to. Words
  * dictated on the screen and not yet sent still show there.
  *
  * Talk leaves the screen, which ends a recording in progress and loses it, so
- * it waits while the microphone is busy. The conversation
- * itself happens in Paseo, so a request sent from here shows up there; a toast
- * says it has gone.
+ * it waits while the microphone is busy.
  *
  * The meter and the running check need the agent as Paseo has it now, not as
  * of the board's last poll, so the agent is read through its timeline — one
