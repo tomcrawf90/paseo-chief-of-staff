@@ -892,7 +892,8 @@ chief of staff's tab has Paseo's, and Talk opens it beside the board.
 write-once records, the relay text, the transcript rows, the column order, path isolation, and the
 watches: schedules, the runner's queue and guardrails, seeding, and `pr-watch` against a stand-in `gh`;
 and dictation: the PCM conversion, the chunking and retry, the controller's every path, and the
-stream's messages against a stand-in daemon.
+stream's messages against a stand-in daemon; and Talk: when the board offers it, and what a press calls,
+in order, with its fallbacks.
 What it cannot cover, check against a **throwaway daemon**, never the real one, whose agents are the
 user's:
 
