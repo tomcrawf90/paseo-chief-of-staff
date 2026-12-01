@@ -31,7 +31,7 @@ import {
 } from "../shared/dictation";
 import type { ChiefSender } from "./chief-send";
 import { DictationController, type DictationHost, type DictationPhase } from "./dictation-controller";
-import { afterSend, appendTranscript, dictationKey, elapsedLabel, keptRecordings } from "./dictation-draft";
+import { afterSend, appendTranscript, dictationKey, elapsedLabel, keptRecording } from "./dictation-draft";
 import { createDraftStore } from "./draft";
 import { FONT_SIZE } from "./type-scale";
 import { IconButton } from "./ui";
@@ -39,7 +39,7 @@ import { canRecord, startRecording } from "./web";
 
 /** The same slot on `globalThis` as the cards' answers; the keys tell them apart. */
 const drafts = createDraftStore(globalThis);
-const kept = keptRecordings(globalThis);
+const kept = keptRecording(globalThis);
 
 export interface Dictation {
   /** The renderer can record; otherwise the button opens the box for the keyboard's dictation. */
@@ -96,13 +96,7 @@ export function useDictation(chiefId: string): Dictation {
     },
     notify: (message, tone) => (tone === "error" ? toast.error(message) : toast.show(message)),
     fallBack: openBox,
-    kept: {
-      get: () => kept.get(key) ?? null,
-      set: (chunks) => {
-        if (chunks === null) kept.delete(key);
-        else kept.set(key, chunks);
-      },
-    },
+    kept,
   };
   const controller = useRef<DictationController | null>(null);
   if (controller.current === null) controller.current = new DictationController(() => host.current!);
@@ -112,6 +106,7 @@ export function useDictation(chiefId: string): Dictation {
   useEffect(() => {
     mounted.current = true;
     const current = controller.current;
+    current?.attach();
     return () => {
       mounted.current = false;
       current?.dispose();

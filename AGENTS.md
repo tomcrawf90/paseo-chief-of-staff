@@ -655,8 +655,11 @@ What had to be found out, and where:
 - **Nothing said is lost to a failure**, since the raw channel is only for requests whose failure costs
   nothing: every chunk recorded stays in the app (`DictationStream.kept`) until the text has arrived. A
   failure while recording stops the recording at once rather than letting the principal talk on into
-  nothing; if retrying could help, the recording is kept on `globalThis` (`keptRecordings`), so it
-  outlasts the screen and a dropped connection, and *Retry* sends it again as a new stream. Leaving the
+  nothing; if retrying could help, the recording (the part second included) is kept on `globalThis`
+  (`keptRecording`, one for the board, so a restart does not strand it), so it outlasts the screen and
+  a dropped connection, and *Retry* sends it again as a new stream. A transcription takes it out of
+  that store while it runs and puts it back only if it fails, and every controller on screen follows
+  the store, so a board left and come back to never offers the same recording twice. Leaving the
   screen ends a recording in progress and releases the microphone (the screen unmounts on
   navigation); words already in the box are in the draft store, like answers. Send takes out only what
   it sent, so a take that lands while a message is on its way stays in the box.

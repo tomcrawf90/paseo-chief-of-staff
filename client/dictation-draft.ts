@@ -36,20 +36,45 @@ export function microphoneErrorText(error: unknown): string {
 /**
  * The box once `sent` has gone: what was added while it was on its way (a take
  * that landed mid-send) stays. The box cannot be edited while a message is
- * sending, so anything new was added after the text that went.
+ * sending, so anything new was added after the text that went. Compared
+ * trimmed, as the message itself was sent and as a new take joins the box.
  */
 export function afterSend(current: string, sent: string): string {
-  if (current.startsWith(sent)) return current.slice(sent.length).trim();
-  return current === sent.trim() ? "" : current;
+  const body = sent.trim();
+  const start = current.trimStart();
+  if (body !== "" && start.startsWith(body)) return start.slice(body.length).trim();
+  return current;
 }
 
-/** Failed recordings waiting for Retry, by chief of staff, on `root` so they outlast a re-evaluated bundle. */
-export function keptRecordings(root: object): Map<string, readonly Uint8Array[]> {
+export interface KeptRecording {
+  get(): readonly Uint8Array[] | null;
+  set(chunks: readonly Uint8Array[] | null): void;
+  /** Called after every `set`, so a board on screen hears what one that has gone left behind. */
+  subscribe(listener: () => void): () => void;
+}
+
+/**
+ * The one failed recording waiting for Retry, on `root` so it outlasts the
+ * screen and a re-evaluated bundle. One for the board, not one per chief of
+ * staff, so a restart does not strand it.
+ */
+export function keptRecording(root: object): KeptRecording {
   const slot = Symbol.for("paseo.chief-of-staff.dictation-kept");
-  let kept = Reflect.get(root, slot) as Map<string, readonly Uint8Array[]> | undefined;
-  if (!(kept instanceof Map)) {
-    kept = new Map();
-    Reflect.set(root, slot, kept);
+  let state = Reflect.get(root, slot) as { chunks: readonly Uint8Array[] | null; listeners: Set<() => void> } | undefined;
+  if (state === undefined || !(state.listeners instanceof Set)) {
+    state = { chunks: null, listeners: new Set() };
+    Reflect.set(root, slot, state);
   }
-  return kept;
+  const shared = state;
+  return {
+    get: () => shared.chunks,
+    set: (chunks) => {
+      shared.chunks = chunks !== null && chunks.length > 0 ? chunks : null;
+      shared.listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener) => {
+      shared.listeners.add(listener);
+      return () => shared.listeners.delete(listener);
+    },
+  };
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DictationController, type DictationHost, type DictationPhase } from "./dictation-controller";
-import { afterSend, appendTranscript, dictationKey, elapsedLabel, keptRecordings, microphoneErrorText } from "./dictation-draft";
+import { afterSend, appendTranscript, dictationKey, elapsedLabel, keptRecording, microphoneErrorText, type KeptRecording } from "./dictation-draft";
 import { type DictationError, DictationStream, NOTHING_RECORDED, replayDictation, type DictationRpcs } from "./dictation-stream";
 import { joinSamples, toBase64, toPcm16 } from "./pcm";
 
@@ -115,10 +115,15 @@ describe("dictationKey", () => {
 describe("afterSend", () => {
   it("empties the box when what went was all of it", () => {
     expect(afterSend("Ship it.", "Ship it.")).toBe("");
+    expect(afterSend("  Ship it.  ", "  Ship it.  ")).toBe("");
   });
 
   it("keeps a take that landed while the message was on its way", () => {
     expect(afterSend("Ship it. And tell Sam.", "Ship it.")).toBe("And tell Sam.");
+  });
+
+  it("keeps a take that landed after a box ending in spaces, which the take trims", () => {
+    expect(afterSend(appendTranscript("Ship it.  ", "And tell Sam."), "Ship it.  ")).toBe("And tell Sam.");
   });
 
   it("keeps a box that no longer starts with what went", () => {
@@ -126,12 +131,21 @@ describe("afterSend", () => {
   });
 });
 
-describe("keptRecordings", () => {
-  it("is one map per root, found again by a fresh evaluation", () => {
+describe("keptRecording", () => {
+  it("is one slot per root, found again by a fresh evaluation, and tells its listeners", () => {
     const root = {};
-    keptRecordings(root).set("dictation:chief-1", [new Uint8Array(2)]);
-    expect(keptRecordings(root).get("dictation:chief-1")).toHaveLength(1);
-    expect(keptRecordings({}).size).toBe(0);
+    let heard = 0;
+    keptRecording(root).subscribe(() => (heard += 1));
+    keptRecording(root).set([new Uint8Array(2)]);
+    expect(keptRecording(root).get()).toHaveLength(1);
+    expect(heard).toBe(1);
+    expect(keptRecording({}).get()).toBeNull();
+  });
+
+  it("holds nothing rather than an empty recording", () => {
+    const kept = keptRecording({});
+    kept.set([]);
+    expect(kept.get()).toBeNull();
   });
 });
 
@@ -273,7 +287,9 @@ describe("DictationStream", () => {
 });
 
 describe("DictationController", () => {
-  function harness(options: Parameters<typeof fakeRpcs>[0] & { microphone?: "refused" | "held"; kept?: Uint8Array[] } = {}) {
+  function harness(
+    options: Parameters<typeof fakeRpcs>[0] & { microphone?: "refused" | "held"; kept?: Uint8Array[]; store?: KeptRecording } = {},
+  ) {
     const daemon = fakeRpcs(options);
     const phases: DictationPhase["kind"][] = [];
     const notices: string[] = [];
@@ -283,8 +299,8 @@ describe("DictationController", () => {
     let feed: ((samples: Float32Array, rate: number) => void) | null = null;
     let limit: (() => void) | null = null;
     let grant: () => void = () => undefined;
-    const store = new Map<string, readonly Uint8Array[]>();
-    if (options.kept) store.set("k", options.kept);
+    const store = options.store ?? keptRecording({});
+    if (options.kept) store.set(options.kept);
     const host: DictationHost = {
       rpcs: daemon.rpcs,
       startRecording: (recording) => {
@@ -301,9 +317,10 @@ describe("DictationController", () => {
       heard: (text) => heard.push(text),
       notify: (message) => notices.push(message),
       fallBack: () => void (fellBack += 1),
-      kept: { get: () => store.get("k") ?? null, set: (chunks) => (chunks === null ? store.delete("k") : store.set("k", chunks)) },
+      kept: store,
     };
     const controller = new DictationController(() => host);
+    controller.attach();
     return {
       controller,
       daemon,
@@ -402,12 +419,12 @@ describe("DictationController", () => {
     expect(h.controller.current.kind).toBe("failed");
     expect(h.micStops()).toBe(1);
     expect(h.notices.at(-1)).toMatch(/Model went away.*Retry/);
-    expect(h.store.get("k")).toHaveLength(2);
+    expect(h.store.get()).toHaveLength(2);
     h.controller.press();
     await settle();
     expect(h.heard).toEqual(["heard"]);
     expect(h.controller.current.kind).toBe("idle");
-    expect(h.store.has("k")).toBe(false);
+    expect(h.store.get()).toBeNull();
   });
 
   it("does not offer Retry for a failure that retrying cannot fix", async () => {
@@ -417,7 +434,51 @@ describe("DictationController", () => {
     h.speak(1);
     await settle();
     expect(h.controller.current.kind).toBe("idle");
-    expect(h.store.has("k")).toBe(false);
+    expect(h.store.get()).toBeNull();
+  });
+
+  it("keeps the part second spoken before a failure, for Retry", async () => {
+    const h = harness({ chunkFailsAt: { seq: 0, retryable: true } });
+    h.controller.press();
+    await settle();
+    h.speak(1.5);
+    await settle();
+    expect(h.store.get()?.map((chunk) => chunk.length)).toEqual([32_000, 16_000]);
+  });
+
+  it("shows a failure that a board which has gone leaves behind", async () => {
+    const store = keptRecording({});
+    const gone = harness({ store, finishes: [{ status: "pending" }, { status: "failed", error: "Too slow.", retryable: true }] });
+    gone.controller.press();
+    await settle();
+    gone.speak(1);
+    gone.controller.press();
+    gone.controller.dispose();
+    const here = harness({ store });
+    expect(here.controller.current.kind).toBe("idle");
+    await settle();
+    expect(here.controller.current.kind).toBe("failed");
+  });
+
+  it("does not offer a recording again while a retry of it runs", async () => {
+    const store = keptRecording({});
+    const first = harness({ store, kept: [new Uint8Array(4)], finishes: [{ status: "pending" }, { status: "done", text: "once" }] });
+    first.controller.press();
+    expect(first.controller.current.kind).toBe("transcribing");
+    const second = harness({ store });
+    expect(second.controller.current.kind).toBe("idle");
+    await settle();
+    expect(first.heard).toEqual(["once"]);
+    expect(second.controller.current.kind).toBe("idle");
+  });
+
+  it("comes back to life when a screen remounts it", async () => {
+    const h = harness();
+    h.controller.dispose();
+    h.controller.attach();
+    h.controller.press();
+    await settle();
+    expect(h.phases).toEqual(["starting", "recording"]);
   });
 
   it("comes back to a failed recording left from before, and can discard it", () => {
@@ -425,7 +486,7 @@ describe("DictationController", () => {
     expect(h.controller.current.kind).toBe("failed");
     h.controller.discard();
     expect(h.controller.current.kind).toBe("idle");
-    expect(h.store.has("k")).toBe(false);
+    expect(h.store.get()).toBeNull();
   });
 
   it("says when no speech was heard, or nothing was recorded", async () => {

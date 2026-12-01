@@ -133,6 +133,16 @@ export class DictationStream {
     throw new DictationError("Paseo's dictation took too long to finish.", true);
   }
 
+  /** Keeps what the microphone handed over since the last whole second, for a retry; nothing more is sent. */
+  keepPending(): void {
+    this.ended = true;
+    if (this.pendingLength > 0 && this.sampleRate > 0) {
+      this.kept.push(toPcm16(joinSamples(this.pending), this.sampleRate, DICTATION_SAMPLE_RATE));
+    }
+    this.pending = [];
+    this.pendingLength = 0;
+  }
+
   /** Drops the stream on the daemon; nothing more is sent. */
   cancel(): void {
     this.ended = true;

@@ -11,8 +11,12 @@
  * at once rather than letting the principal talk on into nothing.
  *
  * A failed recording is kept in a store the host gives, on `globalThis`, so it
- * outlasts the screen and a dropped connection like a draft does; a recording
- * in progress belongs to the screen, and `dispose` ends it.
+ * outlasts the screen and a dropped connection like a draft does. A
+ * transcription takes it out of the store while it runs and puts it back only
+ * if it fails, and every controller on screen follows the store, so a board
+ * left and come back to shows one Retry, and the one a board that has gone
+ * left behind. A recording in progress belongs to the screen: `dispose` ends
+ * it.
  */
 import {
   DictationError,
@@ -22,7 +26,7 @@ import {
   replayDictation,
   type DictationRpcs,
 } from "./dictation-stream";
-import { microphoneErrorText } from "./dictation-draft";
+import { microphoneErrorText, type KeptRecording } from "./dictation-draft";
 import { errorText } from "./format";
 
 export type DictationPhase =
@@ -53,19 +57,36 @@ export interface DictationHost {
   /** The microphone could not be had: the box, and the keyboard's dictation, are the way in. */
   fallBack(): void;
   /** Where a failed recording waits for Retry. */
-  kept: { get(): readonly Uint8Array[] | null; set(chunks: readonly Uint8Array[] | null): void };
+  kept: KeptRecording;
 }
 
 export class DictationController {
   private phase: DictationPhase;
   private microphone: Microphone | null = null;
   private stream: DictationStream | null = null;
-  private disposed = false;
+  private disposed = true;
+  private unsubscribe: (() => void) | null = null;
 
   /** `host` is read on every use, so it can carry the latest render's callbacks. */
   constructor(private readonly host: () => DictationHost) {
     const kept = host().kept.get();
-    this.phase = kept !== null && kept.length > 0 ? { kind: "failed", chunks: kept } : { kind: "idle" };
+    this.phase = kept !== null ? { kind: "failed", chunks: kept } : { kind: "idle" };
+  }
+
+  /** The screen is on: follow the kept recording. Called on every mount, so a remount revives a disposed controller. */
+  attach(): void {
+    this.disposed = false;
+    this.unsubscribe?.();
+    this.unsubscribe = this.host().kept.subscribe(() => this.follow());
+    this.follow();
+  }
+
+  /** A board that has gone left a failed recording, or one was discarded: show it, or stop showing it. */
+  private follow(): void {
+    const kept = this.host().kept.get();
+    if (this.phase.kind === "idle" && kept !== null) this.set({ kind: "failed", chunks: kept });
+    else if (this.phase.kind === "failed" && kept === null) this.set({ kind: "idle" });
+    else if (this.phase.kind === "failed" && kept !== null && kept !== this.phase.chunks) this.set({ kind: "failed", chunks: kept });
   }
 
   get current(): DictationPhase {
@@ -99,6 +120,8 @@ export class DictationController {
   /** The screen is going: the microphone is released and a recording in progress is dropped. A transcription already under way still lands. */
   dispose(): void {
     this.disposed = true;
+    this.unsubscribe?.();
+    this.unsubscribe = null;
     this.microphone?.stop();
     this.microphone = null;
     this.stream?.cancel();
@@ -160,6 +183,7 @@ export class DictationController {
     this.microphone?.stop();
     this.microphone = null;
     this.stream = null;
+    stream.keepPending();
     stream.cancel();
     this.transcribe(Promise.reject(error), stream.kept);
   }
@@ -170,9 +194,10 @@ export class DictationController {
 
   private transcribe(job: Promise<string>, chunks: readonly Uint8Array[]): void {
     this.set({ kind: "transcribing" });
+    // Out of the store while it runs, so no other board offers it again meanwhile.
+    this.host().kept.set(null);
     job.then(
       (text) => {
-        this.host().kept.set(null);
         this.set({ kind: "idle" });
         if (text === "") this.host().notify("No speech was heard.", "info");
         else this.host().heard(text);
@@ -181,18 +206,16 @@ export class DictationController {
         const error = asDictationError(caught);
         const message = errorText(error);
         if (error.message === NOTHING_RECORDED) {
-          this.host().kept.set(null);
           this.set({ kind: "idle" });
           this.host().notify(message, "info");
           return;
         }
         if (error.retryable && chunks.length > 0) {
-          this.host().kept.set(chunks);
           this.set({ kind: "failed", chunks });
+          this.host().kept.set(chunks);
           this.host().notify(`${message} What you said is kept: press Retry to send it again.`, "error");
           return;
         }
-        this.host().kept.set(null);
         this.set({ kind: "idle" });
         this.host().notify(message, "error");
       },
