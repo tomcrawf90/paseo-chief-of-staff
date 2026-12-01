@@ -1,6 +1,7 @@
 /**
  * The chief of staff's quick actions, in a row under the screen's header: Status
- * and Recap, then its context meter, Compact and Restart. The conversation
+ * and Recap, then the microphone, its context meter, Compact and Restart, and
+ * under them the box dictated words land in (`./dictation`). The conversation
  * itself happens in Paseo, so a request sent from here shows up there; a toast
  * says it has gone.
  *
@@ -16,6 +17,7 @@ import { View } from "react-native";
 import type { AgentSummary, ChiefCommand } from "../shared/roster";
 import { ChiefControls } from "./chief-controls";
 import { useChiefSender } from "./chief-send";
+import { DictateButton, DictationBox, useDictation } from "./dictation";
 import { IconButton } from "./ui";
 import { useAgentTimeline } from "./use-timeline";
 
@@ -32,13 +34,16 @@ export function ChiefBar({
   onChanged: () => void;
 }) {
   const toast = useToast();
-  const { sending, command } = useChiefSender(chief.id);
+  const sender = useChiefSender(chief.id);
+  const { sending, command } = sender;
+  const dictation = useDictation(chief.id);
   const timeline = useAgentTimeline(chief.id, `${chief.updatedAt}:${chief.pendingPermissions}`, 1);
   const status = timeline.agent?.status ?? chief.status;
   const usage = timeline.agent?.lastUsage;
 
   const styles = useMemo(
     () => ({
+      wrap: { borderBottomWidth: 1, borderBottomColor: theme.colors.border },
       bar: {
         flexDirection: "row" as const,
         flexWrap: "wrap" as const,
@@ -46,36 +51,42 @@ export function ChiefBar({
         gap: 6,
         paddingHorizontal: compact ? 12 : 16,
         paddingVertical: 8,
-        borderBottomWidth: 1,
-        borderBottomColor: theme.colors.border,
       },
     }),
     [theme, compact],
   );
 
+  function sent(): void {
+    toast.show("Sent to the chief of staff.", { variant: "success" });
+  }
+
   function send(which: ChiefCommand): void {
-    command(which, () => toast.show("Sent to the chief of staff.", { variant: "success" }));
+    command(which, sent);
   }
 
   return (
-    <View style={styles.bar}>
-      <IconButton
-        icon="Gauge"
-        label="Status"
-        showLabel
-        theme={theme}
-        disabled={sending}
-        onPress={() => send("status")}
-      />
-      <IconButton icon="History" label="Recap" showLabel theme={theme} disabled={sending} onPress={() => send("recap")} />
-      <ChiefControls
-        theme={theme}
-        compact={compact}
-        usedTokens={usage?.contextWindowUsedTokens}
-        maxTokens={usage?.contextWindowMaxTokens}
-        running={status === "running" || status === "initializing"}
-        onChanged={onChanged}
-      />
+    <View style={styles.wrap}>
+      <View style={styles.bar}>
+        <IconButton
+          icon="Gauge"
+          label="Status"
+          showLabel
+          theme={theme}
+          disabled={sending}
+          onPress={() => send("status")}
+        />
+        <IconButton icon="History" label="Recap" showLabel theme={theme} disabled={sending} onPress={() => send("recap")} />
+        <ChiefControls
+          leading={<DictateButton dictation={dictation} theme={theme} compact={compact} />}
+          theme={theme}
+          compact={compact}
+          usedTokens={usage?.contextWindowUsedTokens}
+          maxTokens={usage?.contextWindowMaxTokens}
+          running={status === "running" || status === "initializing"}
+          onChanged={onChanged}
+        />
+      </View>
+      <DictationBox dictation={dictation} sender={sender} theme={theme} compact={compact} onSent={sent} />
     </View>
   );
 }

@@ -109,8 +109,10 @@ server-side `read()` arrived with the 0.9 SDK, after that split was made; nothin
   `document` and `window` are type errors everywhere by default. That one module declares the narrow
   shape of each global it uses, gates every export on `Platform.OS`, and gives native the
   alternative or a no-op — see `github-board/client/web.ts`, which owns the document-level pointer
-  tracking the detail panel's resize handle needs on web. This plugin has no `client/web.ts` now: the
-  chat that needed one was removed, and nothing else here touches a browser global.
+  tracking the detail panel's resize handle needs on web. This plugin's `client/web.ts` holds the
+  microphone for dictation (`getUserMedia` and an `AudioContext`), and is the only module here that
+  touches a browser global; iOS and Android have no microphone a plugin can reach, so there it reports
+  that it cannot record.
 - **Opening a URL is not one of those globals any more.** `openExternalUrl` from
   `@getpaseo/plugin/client` reaches the same platform opener Paseo's own links go through, on every
   platform. It used to be hand-rolled in two copies of `client/web.ts`, because `Linking.openURL` is

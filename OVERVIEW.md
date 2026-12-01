@@ -17,8 +17,8 @@ daemon machine. The bundled pull request watch also needs `gh`, logged in, and N
 
 A Chief of Staff screen in the sidebar shows the team as a board, with a card per worker or backlog
 item and actions to watch a worker live, steer it, interrupt it, relaunch it or end it. A row above the
-board asks the chief of staff for a status report or a recap, shows how full its context is, and can
-compact or restart it. Suggested next steps and the answers to decisions you are holding appear as
+board asks the chief of staff for a status report or a recap, takes dictation for it, shows how full
+its context is, and can compact or restart it. Suggested next steps and the answers to decisions you are holding appear as
 buttons that send straight to the chief of staff. You hold the conversation itself in the chief of
 staff's own tab in Paseo, and slash commands reach it from any composer.
 
@@ -28,6 +28,11 @@ small scripts in that home that run on a schedule and tell the chief of staff wh
 such as a pull request being merged or reviewed. The plugin keeps its own settings and state in
 `$PASEO_HOME/plugin-data/chief-of-staff/`, and runs watch scripts and the `paseo` and `gh` commands on
 the daemon machine.
+
+Dictation records in the desktop app and in a browser, and is transcribed by Paseo's own speech-to-text,
+wherever Settings › Voice sends it: on the daemon machine by default. The plugin sends audio nowhere
+else. On iOS and Android, where a plugin cannot reach the microphone, the dictation button opens a
+message box for the keyboard's own dictation.
 
 ## Limits
 

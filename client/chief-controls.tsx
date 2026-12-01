@@ -11,7 +11,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
 import { Modal, useToast } from "@getpaseo/plugin/client/react-native";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 
 import { compactChief, restartChief } from "../shared/roster";
@@ -20,6 +20,7 @@ import { IconButton, errorText } from "./ui";
 import { FONT_SIZE, lineHeightFor } from "./type-scale";
 
 export function ChiefControls({
+  leading,
   theme,
   compact,
   usedTokens,
@@ -27,6 +28,8 @@ export function ChiefControls({
   running,
   onChanged,
 }: {
+  /** Drawn first in the group: the microphone, so it sits beside Compact (`./dictation`). */
+  leading?: ReactNode;
   theme: PluginTheme;
   compact: boolean;
   usedTokens: number | null | undefined;
@@ -66,6 +69,7 @@ export function ChiefControls({
 
   return (
     <View style={styles.group}>
+      {leading}
       <ContextMeter theme={theme} used={usedTokens} max={maxTokens} />
       <IconButton
         icon="Shrink"

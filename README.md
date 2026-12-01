@@ -100,8 +100,18 @@ settings, RPC names and slash commands, so you can have both installed at once.
   chief of staff's home; `/cos-status include PRs` checks the live pull requests too.
 - **`/cos-recap`**: what happened since you last spoke, then every open decision, one at a time, with
   a recommendation.
-- **The quick-action row** above the board has *Status* and *Recap* as buttons, then how full the
-  chief of staff's memory is, then *Compact* and *Restart*. *Chief of Staff: status* is in ⌘K as well.
+- **The quick-action row** above the board has *Status* and *Recap* as buttons, then *Dictate*, how
+  full the chief of staff's memory is, then *Compact* and *Restart*. *Chief of Staff: status* is in ⌘K
+  as well.
+- **Dictate.** Press the microphone, speak, press *Stop*. Your words land in a box under the row, to
+  read, edit and *Send* to the chief of staff like any other message; press the microphone again to
+  add to them. They are transcribed by Paseo's own dictation, wherever *Settings › Voice* sends it:
+  on your machine by default, with the model Paseo downloaded for it. The plugin sends your audio
+  nowhere else. A recording stops itself at three minutes. If the transcription fails, what you said
+  is kept and *Retry* sends it again. In the desktop app the first press asks for the microphone; on
+  iOS and Android, where a plugin cannot reach it, the button opens the box for your keyboard's own
+  dictation instead, and so does a browser that withholds the microphone (a page served over plain
+  http from anywhere but `localhost`).
 - **How full its memory is.** The ring in the quick-action row shows how much of the chief of staff's
   context window is used, the way Paseo's own chat does: amber from 70%, red past 90%. Hover over it,
   or tap it on a phone, for the share and the token counts. **Compact** has it summarise its
@@ -267,8 +277,10 @@ settings* in ⌘K.
   requests, but merging needs your word (or `+yolo` on that project), and a worker's worktree is only
   cleaned up after its work has landed.
 - **The conversation is not on the screen.** You read the chief of staff's replies and answer its
-  questions in its tab in Paseo; the screen sends Status, Recap, suggestions and card answers, and
-  shows a toast, not the reply.
+  questions in its tab in Paseo; the screen sends Status, Recap, dictation, suggestions and card
+  answers, and shows a toast, not the reply.
+- **No voice mode on the board.** Dictation is one way: replies are read in the chief of staff's tab,
+  where Paseo's own voice mode can speak them. A plugin cannot start that voice mode itself.
 - **A worker you prompt by hand** in its own tab is not watched by anyone until the chief of staff next
   reviews the roster (it keeps a half-hourly check while work is under way). Steer from the board
   instead, and the chief of staff hears about it.
