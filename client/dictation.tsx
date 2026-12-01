@@ -30,29 +30,21 @@ import {
   startDictation,
 } from "../shared/dictation";
 import type { ChiefSender } from "./chief-send";
-import { appendTranscript, dictationKey, elapsedLabel, microphoneErrorText } from "./dictation-draft";
-import { DictationStream, NOTHING_RECORDED, replayDictation, type DictationRpcs } from "./dictation-stream";
+import { DictationController, type DictationHost, type DictationPhase } from "./dictation-controller";
+import { afterSend, appendTranscript, dictationKey, elapsedLabel, keptRecordings } from "./dictation-draft";
 import { createDraftStore } from "./draft";
-import { errorText } from "./format";
 import { FONT_SIZE } from "./type-scale";
 import { IconButton } from "./ui";
-import { canRecord, startRecording, type Recording } from "./web";
+import { canRecord, startRecording } from "./web";
 
 /** The same slot on `globalThis` as the cards' answers; the keys tell them apart. */
 const drafts = createDraftStore(globalThis);
-
-type Phase =
-  | { kind: "idle" }
-  | { kind: "starting" }
-  | { kind: "recording"; startedAt: number }
-  | { kind: "transcribing" }
-  /** The transcription failed; what was said is kept, to send again. */
-  | { kind: "failed"; chunks: readonly Uint8Array[] };
+const kept = keptRecordings(globalThis);
 
 export interface Dictation {
   /** The renderer can record; otherwise the button opens the box for the keyboard's dictation. */
   records: boolean;
-  phase: Phase;
+  phase: DictationPhase;
   draft: string;
   /** The box is on screen. */
   open: boolean;
@@ -63,36 +55,66 @@ export interface Dictation {
   /** Forgets a failed recording. */
   discardRecording(): void;
   setDraft(text: string): void;
+  /** `sent` has reached the daemon: it leaves the box, and anything added since stays. */
+  sent(text: string): void;
   close(): void;
 }
 
 export function useDictation(chiefId: string): Dictation {
   const start = useRpc(startDictation);
   const chunk = useRpc(sendDictationChunk);
-  const finishRpc = useRpc(finishDictation);
+  const finish = useRpc(finishDictation);
   const cancel = useRpc(cancelDictation);
-  const rpcs: DictationRpcs = { start, chunk, finish: finishRpc, cancel };
   const toast = useToast();
   const key = dictationKey(chiefId);
   const draft = useSyncExternalStore(drafts.subscribe, () => drafts.get(key));
   const [opened, setOpened] = useState(false);
-  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [focusRequest, setFocusRequest] = useState(0);
   const [, setTick] = useState(0);
-  const recording = useRef<Recording | null>(null);
-  const stream = useRef<DictationStream | null>(null);
   const mounted = useRef(true);
   const records = canRecord();
 
-  // Leaving the screen ends a recording, releases the microphone, and drops the stream.
+  function openBox(): void {
+    if (!mounted.current) return;
+    setOpened(true);
+    setFocusRequest((request) => request + 1);
+  }
+
+  // The controller outlives renders; it reads this render's callbacks through the ref.
+  const host = useRef<DictationHost | null>(null);
+  host.current = {
+    rpcs: { start, chunk, finish, cancel },
+    startRecording,
+    maxSeconds: MAX_DICTATION_SECONDS,
+    now: () => Date.now(),
+    setPhase: (next) => {
+      if (mounted.current) setPhase(next);
+    },
+    heard: (text) => {
+      drafts.set(key, appendTranscript(drafts.get(key), text));
+      openBox();
+    },
+    notify: (message, tone) => (tone === "error" ? toast.error(message) : toast.show(message)),
+    fallBack: openBox,
+    kept: {
+      get: () => kept.get(key) ?? null,
+      set: (chunks) => {
+        if (chunks === null) kept.delete(key);
+        else kept.set(key, chunks);
+      },
+    },
+  };
+  const controller = useRef<DictationController | null>(null);
+  if (controller.current === null) controller.current = new DictationController(() => host.current!);
+  const [phase, setPhase] = useState<DictationPhase>(controller.current.current);
+
+  // Leaving the screen ends a recording and releases the microphone.
   useEffect(() => {
     mounted.current = true;
+    const current = controller.current;
     return () => {
       mounted.current = false;
-      recording.current?.stop();
-      recording.current = null;
-      stream.current?.cancel();
-      stream.current = null;
+      current?.dispose();
     };
   }, []);
 
@@ -103,127 +125,23 @@ export function useDictation(chiefId: string): Dictation {
     return () => clearInterval(timer);
   }, [phase.kind]);
 
-  function update(next: Phase): void {
-    if (mounted.current) setPhase(next);
-  }
-
-  function openBox(): void {
-    if (!mounted.current) return;
-    setOpened(true);
-    setFocusRequest((request) => request + 1);
-  }
-
-  /** Puts what was heard in the box, after anything already there. */
-  function heard(text: string): void {
-    update({ kind: "idle" });
-    if (text === "") {
-      toast.show("No speech was heard.");
-      return;
-    }
-    drafts.set(key, appendTranscript(drafts.get(key), text));
-    openBox();
-  }
-
-  function transcribe(job: Promise<string>, chunks: () => readonly Uint8Array[]): void {
-    update({ kind: "transcribing" });
-    job.then(heard, (caught: unknown) => {
-      const message = errorText(caught);
-      const kept = chunks();
-      if (message === NOTHING_RECORDED || kept.length === 0) {
-        toast.show(message);
-        update({ kind: "idle" });
-        return;
-      }
-      toast.error(`${message} What you said is kept: press Retry to send it again.`);
-      update({ kind: "failed", chunks: kept });
-    });
-  }
-
-  /** Stops the microphone and turns what it heard into text. */
-  function stop(): void {
-    const current = stream.current;
-    recording.current?.stop();
-    recording.current = null;
-    stream.current = null;
-    if (current === null) return;
-    transcribe(current.finish(), () => current.sent);
-  }
-  // The recorder's limit and the stream's refusal call back long after this render; they need the latest `stop`.
-  const stopRef = useRef(stop);
-  stopRef.current = stop;
-
-  function begin(): void {
-    update({ kind: "starting" });
-    const fresh = new DictationStream(rpcs);
-    stream.current = fresh;
-    // A refusal ("Dictation is off…") ends the recording at once; retrying would only be refused again.
-    fresh.ready.catch((caught: unknown) => {
-      if (stream.current !== fresh) return;
-      recording.current?.stop();
-      recording.current = null;
-      stream.current = null;
-      fresh.cancel();
-      toast.error(errorText(caught));
-      update({ kind: "idle" });
-    });
-    startRecording({
-      maxSeconds: MAX_DICTATION_SECONDS,
-      onSamples: (samples, sampleRate) => fresh.push(samples, sampleRate),
-      onLimit: () => {
-        toast.show(`Stopped at ${MAX_DICTATION_SECONDS / 60} minutes.`);
-        stopRef.current();
-      },
-    }).then(
-      (started) => {
-        // The screen went, or the daemon refused, while the browser was asking for the microphone.
-        if (!mounted.current || stream.current !== fresh) {
-          started.stop();
-          return;
-        }
-        recording.current = started;
-        update({ kind: "recording", startedAt: Date.now() });
-      },
-      (caught: unknown) => {
-        if (stream.current === fresh) stream.current = null;
-        fresh.cancel();
-        toast.error(microphoneErrorText(caught));
-        update({ kind: "idle" });
-        openBox();
-      },
-    );
-  }
-
-  function press(): void {
-    if (!records) {
-      openBox();
-      return;
-    }
-    switch (phase.kind) {
-      case "idle":
-        begin();
-        return;
-      case "recording":
-        stop();
-        return;
-      case "failed": {
-        const chunks = phase.chunks;
-        transcribe(replayDictation(rpcs, chunks), () => chunks);
-        return;
-      }
-      default:
-        return;
-    }
-  }
-
   return {
     records,
     phase,
     draft,
     open: opened || draft !== "",
     focusRequest,
-    press,
-    discardRecording: () => update({ kind: "idle" }),
+    press: () => {
+      if (records || phase.kind === "failed") controller.current?.press();
+      else openBox();
+    },
+    discardRecording: () => controller.current?.discard(),
     setDraft: (text) => drafts.set(key, text),
+    sent: (text) => {
+      const rest = afterSend(drafts.get(key), text);
+      drafts.set(key, rest);
+      if (rest === "" && mounted.current) setOpened(false);
+    },
     close: () => {
       drafts.set(key, "");
       if (mounted.current) setOpened(false);
@@ -358,7 +276,7 @@ export function DictationBox({
         disabled={sender.sending || text.trim() === ""}
         onPress={() => {
           sender.send(text, undefined, () => {
-            dictation.close();
+            dictation.sent(text);
             onSent();
           });
         }}

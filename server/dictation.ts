@@ -4,17 +4,22 @@
  * the daemon (`./daemon-session`), since the SDK has no call for it.
  *
  * The daemon answers only the session that started a stream, so the replies
- * come back here and nowhere else. A stream is started and acknowledged
- * (`ackSeq: -1`); its audio arrives a second at a time, numbered, from the
- * app's RPCs, and is passed straight on (the daemon puts chunks back in
- * order); it is finished with the last chunk's number and answered with the
- * whole transcript, or with an error the daemon words itself ("Dictation is
- * off. Turn it on in Settings > Voice."). An error can also arrive mid-stream;
- * it is kept and given to the next call.
+ * come back here and nowhere else. A stream is started, and acknowledged
+ * (`ackSeq: -1`) once Paseo's speech-to-text is ready, which can take half a
+ * minute when its worker has gone to sleep; chunks that arrive before that
+ * wait here, in order, since the daemon drops audio for a stream it has not
+ * set up. Then each chunk is passed straight on (the daemon puts them back in
+ * order by number), the stream is finished with the last chunk's number, and
+ * the daemon answers with the whole transcript or an error in its own words
+ * ("Dictation is off. Turn it on in Settings > Voice.").
  *
- * Every call has to answer inside the daemon's 30 seconds for a plugin RPC, so
- * each wait here is shorter. A stream nobody has touched for a minute (the
- * app gone mid-recording) is cancelled, and a plugin stop cancels them all.
+ * No call waits on the daemon for longer than a plugin RPC may (30 seconds):
+ * `start` answers at once, a failure is kept and given to the next call, and
+ * `finish` answers `pending` when the transcript is not in yet, to be asked
+ * again. The stream itself waits as long as the daemon says it needs
+ * (`dictation_stream_finish_accepted`), up to its own deadlines. A stream
+ * nobody has asked about for a minute (the app gone mid-recording) is
+ * cancelled, and a plugin stop cancels them all.
  *
  * The message shapes are the same in Paseo 0.16.0 and 0.18.2. Each is sent
  * exactly as the protocol declares it, nothing more, since a malformed frame
@@ -26,36 +31,60 @@ import { DICTATION_FORMAT } from "../shared/dictation";
 import type { DaemonChannel, SessionMessage } from "./daemon-session";
 
 export interface DictationTimeouts {
-  /** For the daemon to accept a stream. */
+  /** For the daemon to accept a stream. Its speech worker is given 30 seconds to wake. */
   startMs: number;
-  /** For the transcript after the finish. */
+  /** For the transcript after the finish, until the daemon says how long it expects to take. */
   finishMs: number;
-  /** A stream with no call for this long is abandoned. */
+  /** Added to the daemon's own estimate. */
+  graceMs: number;
+  /** The longest one `finish` call waits before answering `pending`; under the RPC's 30 seconds. */
+  pollMs: number;
+  /** A stream nobody has asked about for this long is abandoned. */
   idleMs: number;
 }
 
-/** Each under the daemon's 30 seconds for a plugin RPC, so the caller hears why rather than a bare timeout. */
-const DEFAULT_TIMEOUTS: DictationTimeouts = { startMs: 20_000, finishMs: 25_000, idleMs: 60_000 };
+const DEFAULT_TIMEOUTS: DictationTimeouts = {
+  startMs: 60_000,
+  finishMs: 60_000,
+  graceMs: 10_000,
+  pollMs: 20_000,
+  idleMs: 60_000,
+};
 
-interface Waiter {
-  resolve(payload: Record<string, unknown>): void;
-  reject(error: Error): void;
+export interface DictationFailure {
+  error: string;
+  retryable: boolean;
 }
 
+export type FinishOutcome =
+  | { status: "done"; text: string }
+  | { status: "pending" }
+  | ({ status: "failed" } & DictationFailure);
+
+export type ChunkOutcome = { ok: true } | ({ ok: false } & DictationFailure);
+
+type Outgoing = { type: string } & Record<string, unknown>;
+
 interface Stream {
-  /** Set by the daemon's error; every later call is refused with it. */
-  failure: Error | null;
-  /** The call waiting on the daemon: the start's ack, or the finish's transcript. */
-  waiter: { expects: "start" | "final"; settle: Waiter } | null;
+  accepted: boolean;
+  /** Messages held until the daemon accepts the stream. */
+  held: Outgoing[];
+  finishSent: boolean;
+  text: string | null;
+  failure: DictationFailure | null;
+  /** The `finish` call waiting for the transcript, woken when it or a failure arrives. */
+  wake: (() => void) | null;
+  deadline: ReturnType<typeof setTimeout> | undefined;
   idle: ReturnType<typeof setTimeout> | undefined;
 }
 
-function daemonError(payload: Record<string, unknown>): Error {
-  const text = typeof payload.error === "string" && payload.error.trim() !== "" ? payload.error.trim() : null;
-  return new Error(text ?? "Paseo's dictation failed without saying why.");
-}
+/** What a call about a stream this side no longer has is told: send the audio again. */
+const ENDED: DictationFailure = { error: "This dictation was dropped before it finished.", retryable: true };
 
-const ENDED = "This dictation has ended. Press the microphone to start again.";
+function daemonFailure(payload: Record<string, unknown>): DictationFailure {
+  const text = typeof payload.error === "string" && payload.error.trim() !== "" ? payload.error.trim() : null;
+  return { error: text ?? "Paseo's dictation failed without saying why.", retryable: payload.retryable !== false };
+}
 
 export class DictationStreams {
   private readonly streams = new Map<string, Stream>();
@@ -76,78 +105,80 @@ export class DictationStreams {
     return this.streams.size;
   }
 
-  async start(): Promise<string> {
+  start(): string {
     const channel = this.channel();
-    this.listen(channel);
+    if (this.stopListening === null) this.stopListening = channel.listen((message) => this.onMessage(message));
     const dictationId = this.newId();
-    const stream: Stream = { failure: null, waiter: null, idle: undefined };
+    const stream: Stream = {
+      accepted: false,
+      held: [],
+      finishSent: false,
+      text: null,
+      failure: null,
+      wake: null,
+      deadline: undefined,
+      idle: undefined,
+    };
+    channel.send({ type: "dictation_stream_start", dictationId, format: DICTATION_FORMAT });
     this.streams.set(dictationId, stream);
-    const accepted = this.wait(dictationId, stream, "start", this.timeouts.startMs, "start");
-    try {
-      channel.send({ type: "dictation_stream_start", dictationId, format: DICTATION_FORMAT });
-    } catch (error) {
-      // Nobody will wait on it now.
-      accepted.catch(() => undefined);
-      this.drop(dictationId, false);
-      throw error;
-    }
-    await accepted;
-    this.touch(dictationId);
+    this.deadline(dictationId, stream, this.timeouts.startMs, "start");
+    this.touch(dictationId, stream);
     return dictationId;
   }
 
-  chunk(dictationId: string, seq: number, audio: string): void {
-    this.open(dictationId);
-    this.touch(dictationId);
-    try {
-      this.channel().send({ type: "dictation_stream_chunk", dictationId, seq, audio, format: DICTATION_FORMAT });
-    } catch (error) {
-      this.drop(dictationId, false);
-      throw error;
-    }
+  chunk(dictationId: string, seq: number, audio: string): ChunkOutcome {
+    const stream = this.streams.get(dictationId);
+    if (stream === undefined) return { ok: false, ...ENDED };
+    if (stream.failure !== null) return { ok: false, ...this.take(dictationId, stream) };
+    this.touch(dictationId, stream);
+    this.send(stream, { type: "dictation_stream_chunk", dictationId, seq, audio, format: DICTATION_FORMAT });
+    return stream.failure === null ? { ok: true } : { ok: false, ...this.take(dictationId, stream) };
   }
 
-  async finish(dictationId: string, finalSeq: number): Promise<string> {
-    const stream = this.open(dictationId);
-    this.touch(dictationId);
-    const final = this.wait(dictationId, stream, "final", this.timeouts.finishMs, "finish");
-    try {
-      this.channel().send({ type: "dictation_stream_finish", dictationId, finalSeq });
-    } catch (error) {
-      final.catch(() => undefined);
-      this.drop(dictationId, false);
-      throw error;
+  async finish(dictationId: string, finalSeq: number): Promise<FinishOutcome> {
+    const stream = this.streams.get(dictationId);
+    if (stream === undefined) return { status: "failed", ...ENDED };
+    this.touch(dictationId, stream);
+    if (!stream.finishSent && stream.failure === null) {
+      stream.finishSent = true;
+      this.send(stream, { type: "dictation_stream_finish", dictationId, finalSeq });
+      if (stream.accepted) this.deadline(dictationId, stream, this.timeouts.finishMs, "finish");
     }
-    const payload = await final;
-    this.drop(dictationId, false);
-    return typeof payload.text === "string" ? payload.text.trim() : "";
+    if (stream.text === null && stream.failure === null) {
+      // One call waits at a time; an earlier one still waiting answers `pending` now.
+      stream.wake?.();
+      const waiting = stream;
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(done, this.timeouts.pollMs);
+        function done(): void {
+          clearTimeout(timer);
+          if (waiting.wake === done) waiting.wake = null;
+          resolve();
+        }
+        waiting.wake = done;
+      });
+      // Waiting was the client's call too: a long wait is not idleness.
+      this.touch(dictationId, stream);
+    }
+    if (stream.failure !== null) return { status: "failed", ...this.take(dictationId, stream) };
+    if (stream.text !== null) {
+      const text = stream.text;
+      this.forget(dictationId, stream);
+      return { status: "done", text };
+    }
+    return { status: "pending" };
   }
 
   cancel(dictationId: string): void {
-    if (this.streams.has(dictationId)) this.drop(dictationId, true);
+    const stream = this.streams.get(dictationId);
+    if (stream !== undefined) this.drop(dictationId, stream);
   }
 
   /** Cancels every open stream; the plugin is stopping. */
   close(): void {
-    [...this.streams.keys()].forEach((dictationId) => this.drop(dictationId, true));
+    [...this.streams.entries()].forEach(([dictationId, stream]) => this.drop(dictationId, stream));
     this.stopListening?.();
     this.stopListening = null;
-  }
-
-  private open(dictationId: string): Stream {
-    const stream = this.streams.get(dictationId);
-    if (stream === undefined) throw new Error(ENDED);
-    if (stream.failure !== null) {
-      const failure = stream.failure;
-      this.drop(dictationId, false);
-      throw failure;
-    }
-    return stream;
-  }
-
-  private listen(channel: DaemonChannel): void {
-    if (this.stopListening !== null) return;
-    this.stopListening = channel.listen((message) => this.onMessage(message));
   }
 
   private onMessage(message: SessionMessage): void {
@@ -155,86 +186,100 @@ export class DictationStreams {
     const dictationId = payload?.dictationId;
     if (payload === undefined || typeof dictationId !== "string") return;
     const stream = this.streams.get(dictationId);
-    if (stream === undefined) return;
-    const waiter = stream.waiter;
+    if (stream === undefined || stream.failure !== null || stream.text !== null) return;
     switch (message.type) {
-      case "dictation_stream_error": {
-        const error = daemonError(payload);
-        if (waiter !== null) {
-          stream.waiter = null;
-          waiter.settle.reject(error);
-        } else {
-          stream.failure = error;
-        }
+      case "dictation_stream_error":
+        // The daemon has dropped the stream already; nothing to cancel.
+        this.fail(stream, daemonFailure(payload));
         return;
-      }
       case "dictation_stream_ack":
-        if (waiter?.expects === "start" && payload.ackSeq === -1) {
-          stream.waiter = null;
-          waiter.settle.resolve(payload);
+        if (!stream.accepted && payload.ackSeq === -1) this.accept(dictationId, stream);
+        return;
+      case "dictation_stream_finish_accepted":
+        if (typeof payload.timeoutMs === "number" && payload.timeoutMs > 0) {
+          this.deadline(dictationId, stream, payload.timeoutMs + this.timeouts.graceMs, "finish");
         }
         return;
       case "dictation_stream_final":
-        if (waiter?.expects === "final") {
-          stream.waiter = null;
-          waiter.settle.resolve(payload);
-        }
+        clearTimeout(stream.deadline);
+        stream.text = typeof payload.text === "string" ? payload.text.trim() : "";
+        stream.wake?.();
         return;
     }
   }
 
-  private wait(
-    dictationId: string,
-    stream: Stream,
-    expects: "start" | "final",
-    ms: number,
-    what: string,
-  ): Promise<Record<string, unknown>> {
-    return new Promise<Record<string, unknown>>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        if (stream.waiter?.settle !== settle) return;
-        stream.waiter = null;
-        this.drop(dictationId, true);
-        reject(new Error(`Paseo's dictation did not ${what} within ${Math.round(ms / 1000)} seconds.`));
-      }, ms);
-      const settle: Waiter = {
-        resolve: (payload) => {
-          clearTimeout(timer);
-          resolve(payload);
-        },
-        reject: (error) => {
-          clearTimeout(timer);
-          // The daemon has given up on the stream already.
-          this.drop(dictationId, false);
-          reject(error);
-        },
-      };
-      stream.waiter = { expects, settle };
-    });
+  private accept(dictationId: string, stream: Stream): void {
+    stream.accepted = true;
+    clearTimeout(stream.deadline);
+    const held = stream.held;
+    stream.held = [];
+    held.forEach((message) => this.send(stream, message));
+    if (stream.finishSent) this.deadline(dictationId, stream, this.timeouts.finishMs, "finish");
   }
 
-  private touch(dictationId: string): void {
-    const stream = this.streams.get(dictationId);
-    if (stream === undefined) return;
-    clearTimeout(stream.idle);
-    stream.idle = setTimeout(() => this.drop(dictationId, true), this.timeouts.idleMs);
-  }
-
-  /** Forgets a stream, telling the daemon to drop it too unless it already has. */
-  private drop(dictationId: string, cancel: boolean): void {
-    const stream = this.streams.get(dictationId);
-    if (stream === undefined) return;
-    this.streams.delete(dictationId);
-    clearTimeout(stream.idle);
-    const waiter = stream.waiter;
-    stream.waiter = null;
-    if (cancel) {
-      try {
-        this.channel().send({ type: "dictation_stream_cancel", dictationId });
-      } catch {
-        // No channel, no stream.
-      }
+  /** Sends now, or holds until the daemon has accepted the stream. A channel that fails fails the stream. */
+  private send(stream: Stream, message: Outgoing): void {
+    if (stream.failure !== null) return;
+    if (!stream.accepted) {
+      stream.held.push(message);
+      return;
     }
-    waiter?.settle.reject(new Error(ENDED));
+    try {
+      this.channel().send(message);
+    } catch (error) {
+      this.fail(stream, { error: error instanceof Error ? error.message : String(error), retryable: true });
+    }
+  }
+
+  private fail(stream: Stream, failure: DictationFailure): void {
+    if (stream.failure !== null) return;
+    stream.failure = failure;
+    stream.held = [];
+    clearTimeout(stream.deadline);
+    stream.wake?.();
+  }
+
+  /** The failure, told once: the stream is forgotten with it. */
+  private take(dictationId: string, stream: Stream): DictationFailure {
+    const failure = stream.failure ?? ENDED;
+    this.forget(dictationId, stream);
+    return failure;
+  }
+
+  private deadline(dictationId: string, stream: Stream, ms: number, what: string): void {
+    clearTimeout(stream.deadline);
+    stream.deadline = setTimeout(() => {
+      this.cancelOnDaemon(dictationId);
+      this.fail(stream, { error: `Paseo's dictation did not ${what} within ${Math.round(ms / 1000)} seconds.`, retryable: true });
+    }, ms);
+  }
+
+  private touch(dictationId: string, stream: Stream): void {
+    clearTimeout(stream.idle);
+    stream.idle = setTimeout(() => this.drop(dictationId, stream), this.timeouts.idleMs);
+  }
+
+  private forget(dictationId: string, stream: Stream): void {
+    clearTimeout(stream.deadline);
+    clearTimeout(stream.idle);
+    if (this.streams.get(dictationId) === stream) this.streams.delete(dictationId);
+  }
+
+  /** Forgets a stream and tells the daemon to drop it, unless it has finished one way or the other. */
+  private drop(dictationId: string, stream: Stream): void {
+    this.forget(dictationId, stream);
+    if (stream.failure === null && stream.text === null) {
+      this.cancelOnDaemon(dictationId);
+      stream.failure = ENDED;
+    }
+    stream.wake?.();
+  }
+
+  private cancelOnDaemon(dictationId: string): void {
+    try {
+      this.channel().send({ type: "dictation_stream_cancel", dictationId });
+    } catch {
+      // No channel, no stream.
+    }
   }
 }

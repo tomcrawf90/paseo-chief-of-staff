@@ -32,3 +32,24 @@ export function microphoneErrorText(error: unknown): string {
   if (name === "NotReadableError") return "The microphone is in use by something else. Type instead.";
   return error instanceof Error && error.message !== "" ? error.message : "The microphone could not be started.";
 }
+
+/**
+ * The box once `sent` has gone: what was added while it was on its way (a take
+ * that landed mid-send) stays. The box cannot be edited while a message is
+ * sending, so anything new was added after the text that went.
+ */
+export function afterSend(current: string, sent: string): string {
+  if (current.startsWith(sent)) return current.slice(sent.length).trim();
+  return current === sent.trim() ? "" : current;
+}
+
+/** Failed recordings waiting for Retry, by chief of staff, on `root` so they outlast a re-evaluated bundle. */
+export function keptRecordings(root: object): Map<string, readonly Uint8Array[]> {
+  const slot = Symbol.for("paseo.chief-of-staff.dictation-kept");
+  let kept = Reflect.get(root, slot) as Map<string, readonly Uint8Array[]> | undefined;
+  if (!(kept instanceof Map)) {
+    kept = new Map();
+    Reflect.set(root, slot, kept);
+  }
+  return kept;
+}

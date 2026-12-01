@@ -107,8 +107,8 @@ settings, RPC names and slash commands, so you can have both installed at once.
   read, edit and *Send* to the chief of staff like any other message; press the microphone again to
   add to them. They are transcribed by Paseo's own dictation, wherever *Settings › Voice* sends it:
   on your machine by default, with the model Paseo downloaded for it. The plugin sends your audio
-  nowhere else. A recording stops itself at three minutes. If the transcription fails, what you said
-  is kept and *Retry* sends it again. In the desktop app the first press asks for the microphone; on
+  nowhere else. A recording stops itself at three minutes. If the transcription fails, even while
+  you are still speaking, recording stops, what you said is kept, and *Retry* sends it again. In the desktop app the first press asks for the microphone; on
   iOS and Android, where a plugin cannot reach it, the button opens the box for your keyboard's own
   dictation instead, and so does a browser that withholds the microphone (a page served over plain
   http from anywhere but `localhost`).

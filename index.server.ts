@@ -98,14 +98,9 @@ export default function contribute(server: PluginServerContext) {
     agentId: await askChief(paseo, { text: await commandText(command, args) }),
   }));
   // Paseo's own dictation, streamed over the plugin's channel to the daemon; see server/dictation.ts.
-  server.handle(startDictation, async () => ({ dictationId: await dictation.start() }));
-  server.handle(sendDictationChunk, async ({ dictationId, seq, audio }) => {
-    dictation.chunk(dictationId, seq, audio);
-    return {};
-  });
-  server.handle(finishDictation, async ({ dictationId, finalSeq }) => ({
-    text: await dictation.finish(dictationId, finalSeq),
-  }));
+  server.handle(startDictation, async () => ({ dictationId: dictation.start() }));
+  server.handle(sendDictationChunk, async ({ dictationId, seq, audio }) => dictation.chunk(dictationId, seq, audio));
+  server.handle(finishDictation, ({ dictationId, finalSeq }) => dictation.finish(dictationId, finalSeq));
   server.handle(cancelDictation, async ({ dictationId }) => {
     dictation.cancel(dictationId);
     return {};

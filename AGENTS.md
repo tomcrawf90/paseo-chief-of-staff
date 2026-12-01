@@ -76,9 +76,10 @@ paseo plugin logs chief-of-staff       # load errors and stderr
 | `client/sidebar.tsx` | The sidebar item: the Chief of Staff row and its badge. |
 | `client/chief-bar.tsx` | The quick-action row under the header: Status, Recap, the microphone and `ChiefControls`, and the dictation box under them. |
 | `client/chief-controls.tsx` | The context meter, Compact and Restart (with its confirmation), at the end of the quick-action row, after what the row puts first (the microphone). |
-| `client/dictation.tsx` | Dictate: the microphone button, its recording, and the box the words land in. |
-| `client/dictation-stream.ts` | One dictation from samples to transcript: chunks a second at a time, kept for a retry. |
-| `client/dictation-draft.ts` | The dictation box's text: adding a second take, the timer, the microphone's errors in words. Pure. |
+| `client/dictation.tsx` | Dictate: the microphone button and the box the words land in, hosting the controller. |
+| `client/dictation-controller.ts` | What the microphone does: recording, transcribing, failing and retrying, every way each ends. Pure. |
+| `client/dictation-stream.ts` | One dictation from samples to transcript: chunks a second at a time, kept for a retry, failures reported at once. |
+| `client/dictation-draft.ts` | The dictation box's text (a second take, what is left after a send), the timer, the microphone's errors in words, the kept recordings. Pure. |
 | `client/pcm.ts` | Samples into 16 kHz 16-bit PCM, and base64. Pure. |
 | `client/web.ts` | The microphone, on the web renderer only; the one module that touches browser globals. |
 | `client/context-meter.tsx` | How full the chief of staff's context is: Paseo's ring, built from views; the numbers in a tooltip. |
@@ -635,18 +636,33 @@ What had to be found out, and where:
   number, answered by `_final {text}` or `_error {error}` in the daemon's own words ("Dictation is off.
   Turn it on in Settings > Voice."). Same shapes in 0.16.0 and 0.18.2. Every message is sent exactly
   in its declared shape: a stray key is a malformed frame, which closes the plugin's socket.
-- **Streamed, a second at a time, while the principal speaks**, because the daemon gives a plugin RPC
-  30 seconds (`REQUEST_TIMEOUT_MS` in Paseo's `plugins/runtime.ts`). The daemon transcribes as audio
-  arrives, so Stop waits for the last few seconds whatever the length; an 89-second burst finished in
-  under five seconds on the local model. Each server-side wait (`DictationStreams`) is shorter than 30
-  seconds, so a slow daemon is reported in words, not as a bare RPC timeout.
+- **Streamed, a second at a time, while the principal speaks, and no call waits longer than an RPC
+  may.** The daemon gives a plugin RPC 30 seconds (`REQUEST_TIMEOUT_MS` in Paseo's
+  `plugins/runtime.ts`), and Paseo's own waits are longer: its local speech worker sleeps after five
+  idle minutes and is given 30 seconds to wake, and a transcript's deadline grows with the audio still
+  pending, up to five minutes. So `start` answers at once and the server (`DictationStreams`) holds
+  chunks until the daemon acknowledges the stream (it drops audio for a stream it has not set up);
+  a failure is kept and given to the next call, in-band, with whether retrying could help (the
+  daemon's `retryable`; a timeout or a dropped stream can, "Dictation is off" cannot); and `finish` is
+  sent once and answers `pending` after 20 seconds, to be asked again, while the stream waits as long
+  as the daemon's `dictation_stream_finish_accepted` says. Paseo transcribes in segments of about 15
+  seconds as the audio arrives, so Stop usually waits for the last segment only: an 89-second burst
+  finished in under five seconds on the local model.
 - **A dictation stream outlives nothing**: a minute with no call cancels it (the app gone
-  mid-recording), and a plugin stop cancels them all. The daemon drops a stream silently when
-  dictation is switched off mid-recording; the finish then times out like any other.
+  mid-recording), and a plugin stop cancels them all. The stream starts only once the microphone is
+  live, so a permission prompt left open costs nothing. The daemon drops a stream silently when
+  dictation is switched off mid-recording; the next call then fails at a deadline like any other.
 - **Nothing said is lost to a failure**, since the raw channel is only for requests whose failure costs
-  nothing: every chunk stays in the app (`DictationStream.sent`) until the text has arrived, and *Retry*
-  sends them again as a new stream. Leaving the screen ends a recording and releases the microphone
-  (the screen unmounts on navigation); words already in the box are in the draft store, like answers.
+  nothing: every chunk recorded stays in the app (`DictationStream.kept`) until the text has arrived. A
+  failure while recording stops the recording at once rather than letting the principal talk on into
+  nothing; if retrying could help, the recording is kept on `globalThis` (`keptRecordings`), so it
+  outlasts the screen and a dropped connection, and *Retry* sends it again as a new stream. Leaving the
+  screen ends a recording in progress and releases the microphone (the screen unmounts on
+  navigation); words already in the box are in the draft store, like answers. Send takes out only what
+  it sent, so a take that lands while a message is on its way stays in the box.
+- **The logic is a controller** (`client/dictation-controller.ts`) the hook only hosts, so every path
+  (refused microphone, the screen going mid-prompt or mid-recording, the limit, a failure while
+  recording, Retry) is tested without a renderer.
 
 **Recording is web-only.** `client/web.ts` captures with `getUserMedia` and a `ScriptProcessorNode`, as
 Paseo's own web dictation does (an `AudioWorklet` needs a module URL), and `client/pcm.ts` takes it to
@@ -845,8 +861,8 @@ own*); the chief of staff's tab has Paseo's.
 `npm test` covers the parsers, the column rules, the card join, the charter's placeholders, the home's
 write-once records, the relay text, the transcript rows, the column order, path isolation, and the
 watches: schedules, the runner's queue and guardrails, seeding, and `pr-watch` against a stand-in `gh`;
-and dictation: the PCM conversion, the chunking and retry, and the stream's messages against a
-stand-in daemon.
+and dictation: the PCM conversion, the chunking and retry, the controller's every path, and the
+stream's messages against a stand-in daemon.
 What it cannot cover, check against a **throwaway daemon**, never the real one, whose agents are the
 user's:
 

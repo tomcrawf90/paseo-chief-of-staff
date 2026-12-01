@@ -119,7 +119,8 @@ export async function startRecording(options: {
     source.connect(processor);
     // A processor that leads nowhere is never called in Chromium; it writes nothing, so this plays silence.
     processor.connect(context.destination);
-    if (context.state === "suspended") await context.resume();
+    // Not awaited, as in Paseo's own recorder: a resume that never settles must not hold the microphone open with no way to stop it.
+    if (context.state === "suspended") void context.resume().catch(() => undefined);
   } catch (error) {
     release();
     throw error;
