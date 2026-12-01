@@ -4,7 +4,7 @@ import { RosterSurface, bindSettingsOpener } from "./client/roster";
 import { AgentPanel, WorkspacePanel } from "./client/panels";
 import { ROSTER_SCREEN_ID } from "./client/screen";
 import { SettingsScreen } from "./client/settings-screen";
-import { bindTalker } from "./client/talk";
+import { CHIEF_PANEL_ID, bindTalker } from "./client/talk";
 import { RosterSidebarItem } from "./client/sidebar";
 import { askChief, askChiefCommand, type ChiefCommand } from "./shared/roster";
 
@@ -51,7 +51,7 @@ export default function contribute(client: PluginClientContext) {
     Component: WorkspacePanel,
   });
   client.addWorkspacePanel({
-    id: "chief-of-staff-agent",
+    id: CHIEF_PANEL_ID,
     title: "Chief of Staff",
     icon: "Briefcase",
     context: "agent",

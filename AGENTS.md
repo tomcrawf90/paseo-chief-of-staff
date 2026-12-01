@@ -71,7 +71,7 @@ paseo plugin logs chief-of-staff       # load errors and stderr
 | `server/sdk-types.ts` | The check that the SDK's types resolved rather than degrading to `any`. Imported by nothing. |
 | `server/host-imports.test.ts` | Fails on any import reachable from an entry that the host does not provide. |
 | `server/isolation.test.ts` | Pins every path the plugin derives away from the upstream plugin's, which can run on the same daemon. |
-| `client/roster.tsx` | The screen: header, banners, the Team/Files pane, compact tabs, the shared roster query, the "Sent" toast. |
+| `client/roster.tsx` | The screen: header, banners, the Team/Files pane, compact tabs, the shared roster query, the "Sent" toast; Talk's press; docked in the chief of staff's agent panel. |
 | `client/screen.ts` | The screen's id, and the count of working and idle workers on its sidebar row. Pure. |
 | `client/sidebar.tsx` | The sidebar item: the Chief of Staff row and its badge. |
 | `client/chief-bar.tsx` | The quick-action row under the header: Status, Recap, the microphone, Talk and `ChiefControls`, and the dictation box under them; docked, without the microphone and Talk. |
@@ -698,7 +698,11 @@ overlay, mute and stop are where Paseo draws them, in that composer, beside the 
 
 **The chief of staff's agent panel is the board** (`client/panels.tsx`): `RosterSurface` with
 `docked`, drawn compact at the explorer's width, without the microphone or Talk, which the composer
-beside it has its own of. Elsewhere the agent panel is unchanged: a worker's card, or a note to the
+beside it has its own of, and without Restart, which would archive the agent the panel belongs to
+(Restart is on the screen). Words dictated on the screen and not yet sent show there too. Talk waits
+while the microphone is busy: leaving the screen ends a recording in progress, and loses it. A panel
+that cannot be opened (the agent not yet in the app's state, no explorer) does not stop the tab
+opening, since that is where voice mode is; a toast says what failed. Elsewhere the agent panel is unchanged: a worker's card, or a note to the
 chief of staff. Talk shows only on a wide layout (`showTalk`): a phone has no explorer to keep the
 board in, and the header's open button already goes to the tab. Voice mode itself runs wherever
 Settings › Voice says, and has to be turned on there.
@@ -742,7 +746,7 @@ under the quick-action row: its card, with the board's actions, and its live tra
 *Team* again, or the view's own back button, returns to the board; the worker being watched is kept in
 module scope like the open tab. *Open in Paseo* is in the view's bar, not on the card: the card's first
 action is the caller's (`CardOpener`), so the board says Watch and the workspace panels, already beside
-the agent, say Open.
+the agent, say Open; the chief of staff's agent panel is the board, docked, so its cards say Watch.
 
 The transcript is `useAgentTimeline` on the worker, the tail of 200 projected entries, turned into rows
 by `activityRows`. It keeps the machinery: reasoning, every tool call with an expandable detail (a

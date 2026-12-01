@@ -257,13 +257,16 @@ export function RosterSurface({ theme, layout, navigation, docked = false }: Ros
   const openChief =
     chief === null || navigation === undefined ? null : () => navigation.openAgent({ agentId: chief.id });
 
-  const talker = boundTalker();
   const talkWorkspace = chief?.workspaceId ?? null;
   const onTalk =
-    chief === null || talker === null || talkWorkspace === null ||
-    !showTalk({ compact, docked, workspaceId: talkWorkspace, bound: true })
+    chief === null ||
+    talkWorkspace === null ||
+    !showTalk({ compact, docked, workspaceId: talkWorkspace, bound: boundTalker() !== null })
       ? null
       : () => {
+          // Read at the press, not the render: the entry takes the calls back when the plugin stops.
+          const talker = boundTalker();
+          if (talker === null) return;
           talkToChief(
             talker,
             { id: chief.id, workspaceId: talkWorkspace },

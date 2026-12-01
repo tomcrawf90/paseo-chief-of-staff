@@ -61,11 +61,16 @@ describe("talkToChief", () => {
     }
   });
 
-  it("says so, and goes no further, when the panel cannot be opened", async () => {
+  it("still opens the chief of staff's tab when the panel cannot be opened, then says so", async () => {
     const { talker, calls } = fakeTalker({ panelThrows: new Error("Explorer is unavailable"), composer: "focuses" });
     await expect(talkToChief(talker, chief, null)).rejects.toThrow(
       "Could not open the board beside the chief of staff: Explorer is unavailable",
     );
-    expect(calls).toHaveLength(1);
+    expect(calls.slice(1)).toEqual(['composers {"agentId":"agent_1"}', "focus"]);
+
+    const bare = fakeTalker({ panelThrows: new Error("Explorer is unavailable"), composer: "none" });
+    const opened: string[] = [];
+    await expect(talkToChief(bare.talker, chief, (id) => opened.push(id))).rejects.toThrow("Explorer is unavailable");
+    expect(opened).toEqual(["agent_1"]);
   });
 });

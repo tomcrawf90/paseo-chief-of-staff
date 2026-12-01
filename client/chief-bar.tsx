@@ -2,8 +2,13 @@
  * The chief of staff's quick actions, in a row under the screen's header: Status
  * and Recap, then the microphone and Talk (`./talk`), its context meter, Compact
  * and Restart, and under them the box dictated words land in (`./dictation`).
- * Docked beside the chief of staff's tab, the row leaves out the microphone and
- * Talk: the composer beside it has Paseo's own dictation and voice mode. The conversation
+ * Docked beside the chief of staff's tab, the row leaves out the microphone,
+ * Talk and Restart: the composer beside it has Paseo's own dictation and voice
+ * mode, and a restart would archive the agent the panel belongs to. Words
+ * dictated on the screen and not yet sent still show there.
+ *
+ * Talk leaves the screen, which ends a recording in progress and loses it, so
+ * it waits while the microphone is busy. The conversation
  * itself happens in Paseo, so a request sent from here shows up there; a toast
  * says it has gone.
  *
@@ -96,6 +101,7 @@ export function ChiefBar({
                     accessibilityLabel="Talk to the chief of staff: its tab, beside the board, with Paseo's dictation and voice mode"
                     showLabel
                     theme={theme}
+                    disabled={dictation.phase.kind !== "idle" && dictation.phase.kind !== "failed"}
                     onPress={onTalk}
                   />
                 )}
@@ -107,10 +113,11 @@ export function ChiefBar({
           usedTokens={usage?.contextWindowUsedTokens}
           maxTokens={usage?.contextWindowMaxTokens}
           running={status === "running" || status === "initializing"}
+          restartable={!docked}
           onChanged={onChanged}
         />
       </View>
-      {docked ? null : (
+      {docked && dictation.draft === "" ? null : (
         <DictationBox dictation={dictation} sender={sender} theme={theme} compact={compact} onSent={sent} />
       )}
     </View>

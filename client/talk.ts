@@ -49,28 +49,31 @@ export function showTalk(input: {
  * Opens the board in the explorer beside the chief of staff, then its tab with
  * the cursor in the composer. The panel goes first: opening it navigates to the
  * workspace, and the composer's focus is what has to be left standing. Without
- * a composer, or when focusing fails, `openAgent` still brings the tab up.
- * Throws, with a sentence to show, only when the panel could not be opened.
+ * a composer, or when focusing fails, `openAgent` still brings the tab up. A
+ * panel that could not be opened does not stop the rest, since the tab is where
+ * voice mode is; it throws afterwards, with a sentence to show.
  */
 export async function talkToChief(
   bound: Talker,
   chief: { id: string; workspaceId: string },
   openAgent: ((agentId: string) => void) | null,
 ): Promise<void> {
+  let panelFailure: string | null = null;
   try {
     bound.openPanel(CHIEF_PANEL_ID, { workspaceId: chief.workspaceId, agentId: chief.id, location: "explorer" });
   } catch (caught) {
-    const reason = caught instanceof Error ? caught.message : String(caught);
-    throw new Error(`Could not open the board beside the chief of staff: ${reason}`);
+    panelFailure = caught instanceof Error ? caught.message : String(caught);
   }
+  let focused = false;
   const composer = bound.composers({ agentId: chief.id })[0];
   if (composer !== undefined) {
     try {
       await composer.focus();
-      return;
+      focused = true;
     } catch {
-      // Fall through to opening the tab without the cursor in it.
+      // Opened below, without the cursor in it.
     }
   }
-  openAgent?.(chief.id);
+  if (!focused) openAgent?.(chief.id);
+  if (panelFailure !== null) throw new Error(`Could not open the board beside the chief of staff: ${panelFailure}`);
 }
