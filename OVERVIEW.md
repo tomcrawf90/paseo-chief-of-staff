@@ -17,7 +17,8 @@ daemon machine. The bundled pull request watch also needs `gh`, logged in, and N
 
 A Chief of Staff screen in the sidebar shows the team as a board, with a card per worker or backlog
 item and actions to watch a worker live, steer it, interrupt it, relaunch it or end it. A row above the
-board asks the chief of staff for a status report or a recap, takes dictation for it, shows how full
+board asks the chief of staff for a status report or a recap, takes dictation for it, opens its
+tab beside the board for Paseo's own voice mode, shows how full
 its context is, and can compact or restart it. Suggested next steps and the answers to decisions you are holding appear as
 buttons that send straight to the chief of staff. You hold the conversation itself in the chief of
 staff's own tab in Paseo, and slash commands reach it from any composer.

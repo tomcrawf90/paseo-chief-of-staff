@@ -12,6 +12,11 @@ is upstream, at <https://github.com/gpambrozio/paseo-plugins/blob/main/firstmate
   streamed a second at a time while you speak, kept until the text arrives, and sent again by
   *Retry* if the transcription fails. Recording needs the desktop app or a browser; on iOS and
   Android the button opens the box for the keyboard's own dictation.
+- **Talk** beside Dictate, on wide layouts: opens the chief of staff's own tab with the cursor in
+  its composer, where Paseo's own dictation and voice mode are, and puts the board, compact, in the
+  explorer beside it, so voice mode, with its mute and stop, and the board are on screen together.
+  The chief of staff's agent panel now draws that board (it used to say "This is the chief of
+  staff" and count the team). Supported calls only: `openPanel` and the composer's `focus`.
 
 ## [0.2.0] - 2026-11-30
 

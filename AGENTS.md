@@ -74,12 +74,13 @@ paseo plugin logs chief-of-staff       # load errors and stderr
 | `client/roster.tsx` | The screen: header, banners, the Team/Files pane, compact tabs, the shared roster query, the "Sent" toast. |
 | `client/screen.ts` | The screen's id, and the count of working and idle workers on its sidebar row. Pure. |
 | `client/sidebar.tsx` | The sidebar item: the Chief of Staff row and its badge. |
-| `client/chief-bar.tsx` | The quick-action row under the header: Status, Recap, the microphone and `ChiefControls`, and the dictation box under them. |
-| `client/chief-controls.tsx` | The context meter, Compact and Restart (with its confirmation), at the end of the quick-action row, after what the row puts first (the microphone). |
+| `client/chief-bar.tsx` | The quick-action row under the header: Status, Recap, the microphone, Talk and `ChiefControls`, and the dictation box under them; docked, without the microphone and Talk. |
+| `client/chief-controls.tsx` | The context meter, Compact and Restart (with its confirmation), at the end of the quick-action row, after what the row puts first (the microphone and Talk). |
 | `client/dictation.tsx` | Dictate: the microphone button and the box the words land in, hosting the controller. |
 | `client/dictation-controller.ts` | What the microphone does: recording, transcribing, failing and retrying, every way each ends. Pure. |
 | `client/dictation-stream.ts` | One dictation from samples to transcript: chunks a second at a time, kept for a retry, failures reported at once. |
 | `client/dictation-draft.ts` | The dictation box's text (a second take, what is left after a send), the timer, the microphone's errors in words, the kept recordings. Pure. |
+| `client/talk.ts` | Talk: the board in the explorer beside the chief of staff's tab, its composer focused; when the board offers it. The calls are lent by the entry. |
 | `client/pcm.ts` | Samples into 16 kHz 16-bit PCM, and base64. Pure. |
 | `client/web.ts` | The microphone, on the web renderer only; the one module that touches browser globals. |
 | `client/context-meter.tsx` | How full the chief of staff's context is: Paseo's ring, built from views; the numbers in a tooltip. |
@@ -103,7 +104,7 @@ paseo plugin logs chief-of-staff       # load errors and stderr
 | `client/keyboard.ts` | How far the on-screen keyboard covers a view, measured in window coordinates. |
 | `client/keys.ts` | Cmd/Ctrl+S in the Files editor, on the web renderer. Pure. |
 | `client/launch.tsx` | What shows before there is a chief of staff: launch one, or adopt a running agent. |
-| `client/panels.tsx` | The workspace and agent panels: the worker's card beside its own tab. |
+| `client/panels.tsx` | The workspace and agent panels: the worker's card beside its own tab, and the board, docked, beside the chief of staff's. |
 | `client/settings-screen.tsx` | Settings › Plugins › Chief of Staff. |
 | `client/models.ts` | Every selectable model of every available provider, as `provider/model`. |
 | `client/option-picker.tsx` | A copy of the upstream `herald` plugin's searchable picker, for the model lists. |
@@ -551,7 +552,7 @@ nothing else on the screen would show why it stopped.
 
 The quick-action row (`client/chief-bar.tsx`) has Status and Recap, which send
 `chief-of-staff.chief.command` through the shared sender and toast "Sent to the chief of staff.", then
-`ChiefControls`: the microphone (see *Dictation is Paseo's own*), the context meter, Compact and Restart. It reads the chief of staff through
+`ChiefControls`: the microphone (see *Dictation is Paseo's own*), Talk (see *Talk: the board beside Paseo's own voice mode*), the context meter, Compact and Restart. It reads the chief of staff through
 `useAgentTimeline` with a one-entry tail, since only the agent snapshot that comes with the page is
 wanted, so the meter and the running check are as of now rather than of the board's last poll.
 
@@ -677,10 +678,36 @@ opens the box, focused, for the keyboard's own dictation. Checked in Chromium th
 daemon's own web UI, with a fake microphone playing recorded speech: wide and phone widths, dark and
 light, the no-microphone fallback, and a failed transcription retried.
 
-**Voice mode is not here.** Paseo's voice mode is started only from an agent's own composer, rebinds
-that agent's session to a voice prompt, and speaks to the session that started it; run from the
-plugin's channel it would speak to the plugin, not to the app, and every piece of it would be
-unsupported protocol. The conversation, spoken or not, stays in the chief of staff's tab.
+**Voice mode is not run here**; Talk, below, takes the principal to it.
+
+## Talk: the board beside Paseo's own voice mode
+
+Paseo's voice mode is started only from an agent's own composer, rebinds that agent's session to a
+voice prompt, and speaks to the session that started it; run from the plugin's channel it would speak
+to the plugin, not to the app, and every piece of it would be unsupported protocol. Nor can a plugin
+press the composer's voice button: `useComposers` gives the prompt and `focus`, no voice control, and
+the voice shortcuts are handled only by the composer on screen.
+
+So **Talk** (`client/talk.ts`) brings the principal to that composer and keeps the board in view,
+with two supported calls the entry lends the screen (a screen is given neither, like the settings
+opener): `openPanel` puts the chief of staff's agent panel in the explorer of its workspace, and the
+composer's `focus` opens the chief of staff's tab with the cursor in it. The panel goes first, since
+opening it navigates to the workspace; without a composer, or when focusing fails, the tab is opened
+with `openAgent`. Paseo's own dictation and voice mode are then one press away, and voice mode's
+overlay, mute and stop are where Paseo draws them, in that composer, beside the board.
+
+**The chief of staff's agent panel is the board** (`client/panels.tsx`): `RosterSurface` with
+`docked`, drawn compact at the explorer's width, without the microphone or Talk, which the composer
+beside it has its own of. Elsewhere the agent panel is unchanged: a worker's card, or a note to the
+chief of staff. Talk shows only on a wide layout (`showTalk`): a phone has no explorer to keep the
+board in, and the header's open button already goes to the tab. Voice mode itself runs wherever
+Settings › Voice says, and has to be turned on there.
+
+Checked on a throwaway 0.18.2 daemon's web UI in Chromium: one press left the chief of staff's tab
+active with its composer focused and the board docked in the explorer; with voice mode turned on in
+that daemon's settings (all local), Paseo's voice mode ran in the composer, its mute and stop beside
+the board. Not checked in the desktop app itself, nor the agent panel opened as a full tab, where it
+draws the same compact board.
 
 ## The home is called Chief of Staff in the sidebar, with a briefcase for its icon
 
@@ -856,8 +883,8 @@ Paseo's own agent view does it), and dragging columns (arrows instead).
 From the fork itself: the in-screen chat with the chief of staff, its composer, attachments and
 uploads, persisted drafts, the chat/board split, the links from a reply to the home's files, and
 clearing the chief of staff's attention flag while the screen was open. The conversation is Paseo's
-own agent tab, which already has all of it. Voice mode was never added (see *Dictation is Paseo's
-own*); the chief of staff's tab has Paseo's.
+own agent tab, which already has all of it. Voice mode is not run from the board (see *Talk*); the
+chief of staff's tab has Paseo's, and Talk opens it beside the board.
 
 ## Checking it
 

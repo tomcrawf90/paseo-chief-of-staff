@@ -1,7 +1,9 @@
 /**
  * The chief of staff's quick actions, in a row under the screen's header: Status
- * and Recap, then the microphone, its context meter, Compact and Restart, and
- * under them the box dictated words land in (`./dictation`). The conversation
+ * and Recap, then the microphone and Talk (`./talk`), its context meter, Compact
+ * and Restart, and under them the box dictated words land in (`./dictation`).
+ * Docked beside the chief of staff's tab, the row leaves out the microphone and
+ * Talk: the composer beside it has Paseo's own dictation and voice mode. The conversation
  * itself happens in Paseo, so a request sent from here shows up there; a toast
  * says it has gone.
  *
@@ -25,11 +27,17 @@ export function ChiefBar({
   chief,
   theme,
   compact,
+  docked,
+  onTalk,
   onChanged,
 }: {
   chief: AgentSummary;
   theme: PluginTheme;
   compact: boolean;
+  /** The board in the chief of staff's own agent panel, beside its composer. */
+  docked: boolean;
+  /** Talk, when the board offers it (`showTalk`). */
+  onTalk: (() => void) | null;
   /** After a compact or a restart, so the board catches up without waiting for its poll. */
   onChanged: () => void;
 }) {
@@ -77,7 +85,23 @@ export function ChiefBar({
         />
         <IconButton icon="History" label="Recap" showLabel theme={theme} disabled={sending} onPress={() => send("recap")} />
         <ChiefControls
-          leading={<DictateButton dictation={dictation} theme={theme} compact={compact} />}
+          leading={
+            docked ? null : (
+              <>
+                <DictateButton dictation={dictation} theme={theme} compact={compact} />
+                {onTalk === null ? null : (
+                  <IconButton
+                    icon="AudioLines"
+                    label="Talk"
+                    accessibilityLabel="Talk to the chief of staff: its tab, beside the board, with Paseo's dictation and voice mode"
+                    showLabel
+                    theme={theme}
+                    onPress={onTalk}
+                  />
+                )}
+              </>
+            )
+          }
           theme={theme}
           compact={compact}
           usedTokens={usage?.contextWindowUsedTokens}
@@ -86,7 +110,9 @@ export function ChiefBar({
           onChanged={onChanged}
         />
       </View>
-      <DictationBox dictation={dictation} sender={sender} theme={theme} compact={compact} onSent={sent} />
+      {docked ? null : (
+        <DictationBox dictation={dictation} sender={sender} theme={theme} compact={compact} onSent={sent} />
+      )}
     </View>
   );
 }

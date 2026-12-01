@@ -1,8 +1,9 @@
 /**
  * Chief of Staff beside a workspace or an agent: the worker's card, found by the
  * workspace it works in or by its own id, with the same actions the board
- * has. In the chief of staff's own tab it says so and counts the team; anywhere
- * else it offers to tell the chief of staff about this place.
+ * has. Beside the chief of staff's own tab it is the board itself, docked
+ * (where Talk puts it); anywhere else it offers to tell the chief of staff
+ * about this place.
  *
  * Both panels read the roster the board reads, under the same query key, so a
  * board and a panel open together poll once between them.
@@ -25,9 +26,8 @@ import { askChief, type RosterCard } from "../shared/roster";
 import { displaySettings } from "../shared/settings";
 import { WorkerCard } from "./card";
 import type { ChiefAsk } from "./card-answer";
-import { ROSTER_QUERY_KEY, useRoster } from "./roster";
+import { ROSTER_QUERY_KEY, RosterSurface, useRoster } from "./roster";
 import { useChiefSender } from "./chief-send";
-import { groupCards } from "./format";
 import { IconButton, errorText } from "./ui";
 import { FONT_SIZE, lineHeightFor } from "./type-scale";
 
@@ -35,19 +35,20 @@ type Navigation = PluginWorkspacePanelProps["navigation"];
 
 function PanelBody({
   theme,
-  compact,
+  layout,
   navigation,
   match,
   place,
 }: {
   theme: PluginTheme;
-  compact: boolean;
+  layout: PluginWorkspacePanelProps["layout"];
   navigation: Navigation;
   /** Which card this panel is about. */
   match: { agentId: string | null; workspaceId: string | null };
   /** How the note to the chief of staff names this place: "the workspace …", "the agent …". */
   place: string;
 }) {
+  const compact = layout.compact;
   const display = useSettings(displaySettings);
   const roster = useRoster(display.status === "ready" ? display.values.pollSeconds : 5);
   const queryClient = useQueryClient();
@@ -123,12 +124,12 @@ function PanelBody({
       .finally(() => setSending(false));
   }
 
+  // Beside the chief of staff's own tab (where Talk puts it), the board itself.
+  if (isChief) return <RosterSurface theme={theme} layout={layout} navigation={navigation} docked />;
+
   let summary: string;
   if (data === null) summary = roster.error === null ? "Loading…" : errorText(roster.error);
-  else if (isChief) {
-    const groups = groupCards(data.cards);
-    summary = `This is the chief of staff. ${groups.get("working")?.length ?? 0} working, ${groups.get("blocked")?.length ?? 0} blocked, ${groups.get("queued")?.length ?? 0} queued.`;
-  } else if (cards.length === 0) summary = "No Chief of Staff worker is running here.";
+  else if (cards.length === 0) summary = "No Chief of Staff worker is running here.";
   else summary = cards.length === 1 ? "A Chief of Staff worker." : `${cards.length} Chief of Staff workers.`;
 
   return (
@@ -154,7 +155,7 @@ function PanelBody({
           />
         );
       })}
-      {data?.chief === null || data?.chief === undefined || isChief ? null : (
+      {data?.chief === null || data?.chief === undefined ? null : (
         <View style={{ gap: 6 }}>
           <Text style={styles.muted}>Tell the chief of staff something about this:</Text>
           <TextInput
@@ -187,7 +188,7 @@ export function WorkspacePanel({ theme, layout, workspaceId, navigation }: Plugi
   return (
     <PanelBody
       theme={theme}
-      compact={layout.compact}
+      layout={layout}
       navigation={navigation}
       match={{ agentId: null, workspaceId }}
       place={`the workspace "${workspace?.name ?? workspaceId}" (${workspace?.directory ?? "unknown directory"})`}
@@ -200,7 +201,7 @@ export function AgentPanel({ theme, layout, agentId, workspaceId, navigation }: 
   return (
     <PanelBody
       theme={theme}
-      compact={layout.compact}
+      layout={layout}
       navigation={navigation}
       match={{ agentId, workspaceId }}
       place={`the agent "${title ?? agentId}" (${agentId})`}
