@@ -11,7 +11,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import { useRpc } from "@getpaseo/plugin/client";
 import { Modal, useToast } from "@getpaseo/plugin/client/react-native";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 
 import { compactChief, restartChief } from "../shared/roster";
@@ -20,19 +20,28 @@ import { IconButton, errorText } from "./ui";
 import { FONT_SIZE, lineHeightFor } from "./type-scale";
 
 export function ChiefControls({
+  leading,
   theme,
   compact,
   usedTokens,
   maxTokens,
   running,
+  restartable = true,
   onChanged,
 }: {
+  /** Drawn first in the group: the microphone and Talk, so they sit beside Compact (`./dictation`, `./talk`). */
+  leading?: ReactNode;
   theme: PluginTheme;
   compact: boolean;
   usedTokens: number | null | undefined;
   maxTokens: number | null | undefined;
   /** A turn is in flight: neither a compact nor a restart may cut into it, and the daemon refuses both. */
   running: boolean;
+  /**
+   * Offer Restart. Not in the board docked in the chief of staff's own agent panel: the panel
+   * belongs to that agent, and a restart archives it.
+   */
+  restartable?: boolean;
   /** Called once the change is made, so the board picks up the new state at once. */
   onChanged: () => void;
 }) {
@@ -66,6 +75,7 @@ export function ChiefControls({
 
   return (
     <View style={styles.group}>
+      {leading}
       <ContextMeter theme={theme} used={usedTokens} max={maxTokens} />
       <IconButton
         icon="Shrink"
@@ -75,14 +85,16 @@ export function ChiefControls({
         disabled={busy || running}
         onPress={() => run(() => compactNow({}), "The chief of staff is compacting its context.")}
       />
-      <IconButton
-        icon="RotateCcw"
-        label="Restart"
-        showLabel={!compact}
-        theme={theme}
-        disabled={busy || running}
-        onPress={() => setConfirming(true)}
-      />
+      {restartable ? (
+        <IconButton
+          icon="RotateCcw"
+          label="Restart"
+          showLabel={!compact}
+          theme={theme}
+          disabled={busy || running}
+          onPress={() => setConfirming(true)}
+        />
+      ) : null}
       <Modal title="Restart the chief of staff?" open={confirming} onOpenChange={setConfirming}>
         <Modal.Content>
           <Text style={styles.text}>

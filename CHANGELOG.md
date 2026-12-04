@@ -3,6 +3,21 @@
 Chief of Staff's own history. It started as a fork of FirstMate 0.5.0; that plugin's changelog
 is upstream, at <https://github.com/gpambrozio/paseo-plugins/blob/main/firstmate/CHANGELOG.md>.
 
+## [Unreleased]
+
+- **Dictate** in the quick-action row, beside Compact: speak to the chief of staff from the board.
+  The words land in a box under the row to edit and send like any other message. Transcription is
+  Paseo's own dictation (`dictation_stream_*` over the plugin's channel to the daemon), so it runs
+  wherever Settings › Voice says, locally by default; the plugin adds no speech service. Audio is
+  streamed a second at a time while you speak, kept until the text arrives, and sent again by
+  *Retry* if the transcription fails. Recording needs the desktop app or a browser; on iOS and
+  Android the button opens the box for the keyboard's own dictation.
+- **Talk** beside Dictate, on wide layouts: opens the chief of staff's own tab with the cursor in
+  its composer, where Paseo's own dictation and voice mode are, and puts the board, compact, in the
+  explorer beside it, so voice mode, with its mute and stop, and the board are on screen together.
+  The chief of staff's agent panel now draws that board (it used to say "This is the chief of
+  staff" and count the team). Supported calls only: `openPanel` and the composer's `focus`.
+
 ## [0.2.0] - 2026-11-30
 
 - The worker brief in the charter now encourages in-session sub-agents for parts of a task,

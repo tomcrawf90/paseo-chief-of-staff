@@ -48,12 +48,16 @@ import {
   writeConfig,
 } from "./shared/roster";
 import { listHomeFiles, readHomeFile, writeHomeFile } from "./shared/files";
+import { cancelDictation, finishDictation, sendDictationChunk, startDictation } from "./shared/dictation";
+import { requireChannel } from "./server/daemon-session";
+import { DictationStreams } from "./server/dictation";
 import { startWatches } from "./server/watch-service";
 import { displaySettings } from "./shared/settings";
 
 export default function contribute(server: PluginServerContext) {
   const reports = new ReportCache();
   const steers = new PrincipalSteers();
+  const dictation = new DictationStreams(requireChannel);
   // The scripts in the home's watches/ folder, run on their schedules; see server/watches.ts.
   const watches = startWatches(server, readChiefOfStaffConfig);
 
@@ -93,6 +97,14 @@ export default function contribute(server: PluginServerContext) {
   server.handle(askChiefCommandRpc, async ({ command, args }, { paseo }) => ({
     agentId: await askChief(paseo, { text: await commandText(command, args) }),
   }));
+  // Paseo's own dictation, streamed over the plugin's channel to the daemon; see server/dictation.ts.
+  server.handle(startDictation, async () => ({ dictationId: dictation.start() }));
+  server.handle(sendDictationChunk, async ({ dictationId, seq, audio }) => dictation.chunk(dictationId, seq, audio));
+  server.handle(finishDictation, ({ dictationId, finalSeq }) => dictation.finish(dictationId, finalSeq));
+  server.handle(cancelDictation, async ({ dictationId }) => {
+    dictation.cancel(dictationId);
+    return {};
+  });
   server.handle(toggleWatch, async ({ name, enabled }, { paseo }) => {
     watches.remember(paseo);
     await watches.toggle(name, enabled);
@@ -162,6 +174,7 @@ export default function contribute(server: PluginServerContext) {
     unregisterRelay();
     unregisterWorkerSeen();
     watches.stop();
+    dictation.close();
   };
 }
 

@@ -39,6 +39,7 @@ paseo plugin logs chief-of-staff       # load errors and stderr
 | `shared/roster.ts` | Every RPC contract, the card and roster shapes, the daemon config shape, `WORKER_LABELS`, the watch message id prefix. |
 | `shared/settings.ts` | The host settings document: column order, folded columns, the poll interval. |
 | `shared/files.ts` | The home-as-files RPC contracts: list, read, write. |
+| `shared/dictation.ts` | The dictation RPC contracts (start, chunk, finish, cancel) and Paseo's audio format. |
 | `templates/` | **Every file the plugin writes into the home**, as Markdown laid out as it lands there, and the parts that go inside them. The chief of staff's behaviour is `templates/data/charter.md`. |
 | `server/templates.ts` | Finds `templates/`, through `paseo plugin ls`, since the compiled plugin cannot say where it lives, and reads it. |
 | `server/charter.ts` | Renders `AGENTS.md`: the charter's placeholders filled, under its heading note. |
@@ -52,7 +53,8 @@ paseo plugin logs chief-of-staff       # load errors and stderr
 | `server/team.ts` | Steer, interrupt, end, relaunch one worker; the relay that tells the chief of staff about a steer. |
 | `server/turn.ts` | The turn an `agent.turn.after` is about, read back from the agent's timeline. |
 | `server/worker-seen.ts` | Clears a worker's "finished" flag once a later chief-of-staff turn has completed. |
-| `server/daemon-session.ts` | One raw session request over the plugin's channel: clearing an agent's attention. |
+| `server/daemon-session.ts` | Raw session messages over the plugin's channel: clearing an agent's attention, and the channel dictation uses. |
+| `server/dictation.ts` | Paseo's own dictation streams, run for the board over that channel. |
 | `server/watches.ts` | The watch runner: the minute timer, runs, the queue, `<chief-of-staff-watch>` notes, `watches.json`. |
 | `server/watch-service.ts` | The runner wired to Paseo: the kept Paseo handle, delivery to the chief of staff, the on/off switch. |
 | `server/watch-files.ts` | `watches/`: which files are watches, their `schedule:` line, seeding the built-ins. |
@@ -69,13 +71,20 @@ paseo plugin logs chief-of-staff       # load errors and stderr
 | `server/sdk-types.ts` | The check that the SDK's types resolved rather than degrading to `any`. Imported by nothing. |
 | `server/host-imports.test.ts` | Fails on any import reachable from an entry that the host does not provide. |
 | `server/isolation.test.ts` | Pins every path the plugin derives away from the upstream plugin's, which can run on the same daemon. |
-| `client/roster.tsx` | The screen: header, banners, the Team/Files pane, compact tabs, the shared roster query, the "Sent" toast. |
+| `client/roster.tsx` | The screen: header, banners, the Team/Files pane, compact tabs, the shared roster query, the "Sent" toast; Talk's press; docked in the chief of staff's agent panel. |
 | `client/screen.ts` | The screen's id, and the count of working and idle workers on its sidebar row. Pure. |
 | `client/sidebar.tsx` | The sidebar item: the Chief of Staff row and its badge. |
-| `client/chief-bar.tsx` | The quick-action row under the header: Status, Recap, and `ChiefControls`. |
-| `client/chief-controls.tsx` | The context meter, Compact and Restart (with its confirmation), at the end of the quick-action row. |
+| `client/chief-bar.tsx` | The quick-action row under the header: Status, Recap, the microphone, Talk and `ChiefControls`, and the dictation box under them; docked, without the microphone and Talk. |
+| `client/chief-controls.tsx` | The context meter, Compact and Restart (with its confirmation), at the end of the quick-action row, after what the row puts first (the microphone and Talk). |
+| `client/dictation.tsx` | Dictate: the microphone button and the box the words land in, hosting the controller. |
+| `client/dictation-controller.ts` | What the microphone does: recording, transcribing, failing and retrying, every way each ends. Pure. |
+| `client/dictation-stream.ts` | One dictation from samples to transcript: chunks a second at a time, kept for a retry, failures reported at once. |
+| `client/dictation-draft.ts` | The dictation box's text (a second take, what is left after a send), the timer, the microphone's errors in words, the kept recordings. Pure. |
+| `client/talk.ts` | Talk: the board in the explorer beside the chief of staff's tab, its composer focused; when the board offers it. The calls are lent by the entry. |
+| `client/pcm.ts` | Samples into 16 kHz 16-bit PCM, and base64. Pure. |
+| `client/web.ts` | The microphone, on the web renderer only; the one module that touches browser globals. |
 | `client/context-meter.tsx` | How full the chief of staff's context is: Paseo's ring, built from views; the numbers in a tooltip. |
-| `client/chief-send.ts` | Sending to the chief of staff (Status, Recap, a suggestion, a card's answer) one message at a time. |
+| `client/chief-send.ts` | Sending to the chief of staff (Status, Recap, dictation, a suggestion, a card's answer) one message at a time. |
 | `client/use-timeline.ts` | An agent's timeline tail and its snapshot, re-read after each pause in the stream. |
 | `client/board.tsx`, `client/card.tsx` | The columns, and one card with its actions. |
 | `client/card-answer.ts` | A card's `(actions: …)` buttons and a held card's Answer box: what they send, the kept drafts. Pure. |
@@ -95,7 +104,7 @@ paseo plugin logs chief-of-staff       # load errors and stderr
 | `client/keyboard.ts` | How far the on-screen keyboard covers a view, measured in window coordinates. |
 | `client/keys.ts` | Cmd/Ctrl+S in the Files editor, on the web renderer. Pure. |
 | `client/launch.tsx` | What shows before there is a chief of staff: launch one, or adopt a running agent. |
-| `client/panels.tsx` | The workspace and agent panels: the worker's card beside its own tab. |
+| `client/panels.tsx` | The workspace and agent panels: the worker's card beside its own tab, and the board, docked, beside the chief of staff's. |
 | `client/settings-screen.tsx` | Settings › Plugins › Chief of Staff. |
 | `client/models.ts` | Every selectable model of every available provider, as `provider/model`. |
 | `client/option-picker.tsx` | A copy of the upstream `herald` plugin's searchable picker, for the model lists. |
@@ -543,7 +552,7 @@ nothing else on the screen would show why it stopped.
 
 The quick-action row (`client/chief-bar.tsx`) has Status and Recap, which send
 `chief-of-staff.chief.command` through the shared sender and toast "Sent to the chief of staff.", then
-`ChiefControls`: the context meter, Compact and Restart. It reads the chief of staff through
+`ChiefControls`: the microphone (see *Dictation is Paseo's own*), Talk (see *Talk: the board beside Paseo's own voice mode*), the context meter, Compact and Restart. It reads the chief of staff through
 `useAgentTimeline` with a one-entry tail, since only the agent snapshot that comes with the page is
 wanted, so the meter and the running check are as of now rather than of the board's last poll.
 
@@ -604,6 +613,106 @@ Checked upstream on a throwaway 0.9.1 daemon with a Haiku agent: 33,969 of 200,0
 4,949 after Compact, and Restart archived it and brought up the same model and mode, with the config
 pointing at the new one.
 
+## Dictation is Paseo's own
+
+The microphone beside Compact (`client/dictation.tsx`) records the principal and puts the words in a box
+under the quick-action row, to read, edit and send through the shared sender like a card's answer. The
+plugin transcribes nothing itself and calls no speech service: it runs **Paseo's own dictation**, the
+`dictation_stream_*` session messages the app's composer uses, over the plugin's channel to the daemon
+(`server/daemon-session.ts`, as for clearing attention). The daemon then transcribes with whatever
+Settings › Voice gives dictation, Paseo's local model by default, so audio goes exactly where the
+principal already lets Paseo's own dictation send it. Checked on a throwaway 0.18.2 daemon with its local
+model: real speech came back verbatim, and silence as an empty transcript.
+
+What had to be found out, and where:
+
+- **Nothing in the SDK starts dictation or voice mode**, client or server, up to 0.18.2: the only audio
+  call is `playAudio`. The composer API (`useComposers`) has no voice control, the voice shortcuts are
+  handled only by the composer on screen, and no deep link carries one. A plugin's server session is
+  admitted with the owner's permissions, which dictation needs (`workspace.write`), and the daemon
+  answers only the session that started a stream, so the replies come back to the plugin alone.
+- **The stream** is `dictation_stream_start {dictationId, format}`, acknowledged with `ackSeq: -1`, then
+  `_chunk {dictationId, seq, audio, format}` (base64 PCM16 mono; the daemon reorders by `seq` and
+  resamples from the `rate=` in `format`), `_finish {dictationId, finalSeq}` with the last chunk's
+  number, answered by `_final {text}` or `_error {error}` in the daemon's own words ("Dictation is off.
+  Turn it on in Settings > Voice."). Same shapes in 0.16.0 and 0.18.2. Every message is sent exactly
+  in its declared shape: a stray key is a malformed frame, which closes the plugin's socket.
+- **Streamed, a second at a time, while the principal speaks, and no call waits longer than an RPC
+  may.** The daemon gives a plugin RPC 30 seconds (`REQUEST_TIMEOUT_MS` in Paseo's
+  `plugins/runtime.ts`), and Paseo's own waits are longer: its local speech worker sleeps after five
+  idle minutes and is given 30 seconds to wake, and a transcript's deadline grows with the audio still
+  pending, up to five minutes. So `start` answers at once and the server (`DictationStreams`) holds
+  chunks until the daemon acknowledges the stream (it drops audio for a stream it has not set up);
+  a failure is kept and given to the next call, in-band, with whether retrying could help (the
+  daemon's `retryable`; a timeout or a dropped stream can, "Dictation is off" cannot); and `finish` is
+  sent once and answers `pending` after 20 seconds, to be asked again, while the stream waits as long
+  as the daemon's `dictation_stream_finish_accepted` says. Paseo transcribes in segments of about 15
+  seconds as the audio arrives, so Stop usually waits for the last segment only: an 89-second burst
+  finished in under five seconds on the local model.
+- **A dictation stream outlives nothing**: a minute with no call cancels it (the app gone
+  mid-recording), and a plugin stop cancels them all. The stream starts only once the microphone is
+  live, so a permission prompt left open costs nothing. The daemon drops a stream silently when
+  dictation is switched off mid-recording; the next call then fails at a deadline like any other.
+- **Nothing said is lost to a failure**, since the raw channel is only for requests whose failure costs
+  nothing: every chunk recorded stays in the app (`DictationStream.kept`) until the text has arrived. A
+  failure while recording stops the recording at once rather than letting the principal talk on into
+  nothing; if retrying could help, the recording (the part second included) is kept on `globalThis`
+  (`keptRecording`, one for the board, so a restart does not strand it), so it outlasts the screen and
+  a dropped connection, and *Retry* sends it again as a new stream. A transcription takes it out of
+  that store while it runs and puts it back only if it fails, and every controller on screen follows
+  the store, so a board left and come back to never offers the same recording twice. Leaving the
+  screen ends a recording in progress and releases the microphone (the screen unmounts on
+  navigation); words already in the box are in the draft store, like answers. Send takes out only what
+  it sent, so a take that lands while a message is on its way stays in the box.
+- **The logic is a controller** (`client/dictation-controller.ts`) the hook only hosts, so every path
+  (refused microphone, the screen going mid-prompt or mid-recording, the limit, a failure while
+  recording, Retry) is tested without a renderer.
+
+**Recording is web-only.** `client/web.ts` captures with `getUserMedia` and a `ScriptProcessorNode`, as
+Paseo's own web dictation does (an `AudioWorklet` needs a module URL), and `client/pcm.ts` takes it to
+16 kHz. The plugin's client code runs in the app's own renderer, so in the desktop app it gets the app's
+microphone permission (Paseo sets no permission handler, and the macOS entitlement is the app's). iOS
+and Android record through a native module of Paseo's that is not a host module, and a browser
+withholds the microphone from a page served over plain http anywhere but `localhost`; there the button
+opens the box, focused, for the keyboard's own dictation. Checked in Chromium through the throwaway
+daemon's own web UI, with a fake microphone playing recorded speech: wide and phone widths, dark and
+light, the no-microphone fallback, and a failed transcription retried.
+
+**Voice mode is not run here**; Talk, below, takes the principal to it.
+
+## Talk: the board beside Paseo's own voice mode
+
+Paseo's voice mode is started only from an agent's own composer, rebinds that agent's session to a
+voice prompt, and speaks to the session that started it; run from the plugin's channel it would speak
+to the plugin, not to the app, and every piece of it would be unsupported protocol. Nor can a plugin
+press the composer's voice button: `useComposers` gives the prompt and `focus`, no voice control, and
+the voice shortcuts are handled only by the composer on screen.
+
+So **Talk** (`client/talk.ts`) brings the principal to that composer and keeps the board in view,
+with two supported calls the entry lends the screen (a screen is given neither, like the settings
+opener): `openPanel` puts the chief of staff's agent panel in the explorer of its workspace, and the
+composer's `focus` opens the chief of staff's tab with the cursor in it. The panel goes first, since
+opening it navigates to the workspace; without a composer, or when focusing fails, the tab is opened
+with `openAgent`. Paseo's own dictation and voice mode are then one press away, and voice mode's
+overlay, mute and stop are where Paseo draws them, in that composer, beside the board.
+
+**The chief of staff's agent panel is the board** (`client/panels.tsx`): `RosterSurface` with
+`docked`, drawn compact at the explorer's width, without the microphone or Talk, which the composer
+beside it has its own of, and without Restart, which would archive the agent the panel belongs to
+(Restart is on the screen). Words dictated on the screen and not yet sent show there too. Talk waits
+while the microphone is busy: leaving the screen ends a recording in progress, and loses it. A panel
+that cannot be opened (the agent not yet in the app's state, no explorer) does not stop the tab
+opening, since that is where voice mode is; a toast says what failed. Elsewhere the agent panel is unchanged: a worker's card, or a note to the
+chief of staff. Talk shows only on a wide layout (`showTalk`): a phone has no explorer to keep the
+board in, and the header's open button already goes to the tab. Voice mode itself runs wherever
+Settings › Voice says, and has to be turned on there.
+
+Checked on a throwaway 0.18.2 daemon's web UI in Chromium: one press left the chief of staff's tab
+active with its composer focused and the board docked in the explorer; with voice mode turned on in
+that daemon's settings (all local), Paseo's voice mode ran in the composer, its mute and stop beside
+the board. Not checked in the desktop app itself, nor the agent panel opened as a full tab, where it
+draws the same compact board.
+
 ## The home is called Chief of Staff in the sidebar, with a briefcase for its icon
 
 Paseo names a project and its workspace after their directory, and the default home is
@@ -637,7 +746,7 @@ under the quick-action row: its card, with the board's actions, and its live tra
 *Team* again, or the view's own back button, returns to the board; the worker being watched is kept in
 module scope like the open tab. *Open in Paseo* is in the view's bar, not on the card: the card's first
 action is the caller's (`CardOpener`), so the board says Watch and the workspace panels, already beside
-the agent, say Open.
+the agent, say Open; the chief of staff's agent panel is the board, docked, so its cards say Watch.
 
 The transcript is `useAgentTimeline` on the worker, the tail of 200 projected entries, turned into rows
 by `activityRows`. It keeps the machinery: reasoning, every tool call with an expandable detail (a
@@ -778,13 +887,17 @@ Paseo's own agent view does it), and dragging columns (arrows instead).
 From the fork itself: the in-screen chat with the chief of staff, its composer, attachments and
 uploads, persisted drafts, the chat/board split, the links from a reply to the home's files, and
 clearing the chief of staff's attention flag while the screen was open. The conversation is Paseo's
-own agent tab, which already has all of it.
+own agent tab, which already has all of it. Voice mode is not run from the board (see *Talk*); the
+chief of staff's tab has Paseo's, and Talk opens it beside the board.
 
 ## Checking it
 
 `npm test` covers the parsers, the column rules, the card join, the charter's placeholders, the home's
 write-once records, the relay text, the transcript rows, the column order, path isolation, and the
-watches: schedules, the runner's queue and guardrails, seeding, and `pr-watch` against a stand-in `gh`.
+watches: schedules, the runner's queue and guardrails, seeding, and `pr-watch` against a stand-in `gh`;
+and dictation: the PCM conversion, the chunking and retry, the controller's every path, and the
+stream's messages against a stand-in daemon; and Talk: when the board offers it, and what a press calls,
+in order, with its fallbacks.
 What it cannot cover, check against a **throwaway daemon**, never the real one, whose agents are the
 user's:
 

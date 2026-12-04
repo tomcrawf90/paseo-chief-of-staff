@@ -43,6 +43,7 @@ import { ChiefBar } from "./chief-bar";
 import { useChiefSender } from "./chief-send";
 import type { ChiefAsk } from "./card-answer";
 import { SuggestionList } from "./suggestions";
+import { boundTalker, showTalk, talkToChief } from "./talk";
 import { Banner, Chip, IconButton, Segmented, errorText } from "./ui";
 import { FONT_SIZE } from "./type-scale";
 
@@ -88,8 +89,18 @@ export function useRoster(pollSeconds: number) {
   });
 }
 
-export function RosterSurface({ theme, layout, navigation }: PluginScreenProps) {
-  const compact = layout.compact;
+export type RosterSurfaceProps = Pick<PluginScreenProps, "theme" | "layout"> & {
+  navigation?: PluginScreenProps["navigation"] | undefined;
+  /**
+   * The board in the chief of staff's own agent panel (`./panels`), beside its
+   * tab, where Talk leads: drawn compact, whatever the window, for the explorer's
+   * width, and without the microphone or Talk.
+   */
+  docked?: boolean;
+};
+
+export function RosterSurface({ theme, layout, navigation, docked = false }: RosterSurfaceProps) {
+  const compact = docked || layout.compact;
   const enable = useRpc(enableAgentTools);
   const compareCharters = useRpc(compareCharter);
   const acknowledgeCharters = useRpc(acknowledgeCharter);
@@ -245,6 +256,23 @@ export function RosterSurface({ theme, layout, navigation }: PluginScreenProps) 
 
   const openChief =
     chief === null || navigation === undefined ? null : () => navigation.openAgent({ agentId: chief.id });
+
+  const talkWorkspace = chief?.workspaceId ?? null;
+  const onTalk =
+    chief === null ||
+    talkWorkspace === null ||
+    !showTalk({ compact, docked, workspaceId: talkWorkspace, bound: boundTalker() !== null })
+      ? null
+      : () => {
+          // Read at the press, not the render: the entry takes the calls back when the plugin stops.
+          const talker = boundTalker();
+          if (talker === null) return;
+          talkToChief(
+            talker,
+            { id: chief.id, workspaceId: talkWorkspace },
+            navigation === undefined ? null : (agentId) => navigation.openAgent({ agentId }),
+          ).catch((caught: unknown) => toast.error(errorText(caught)));
+        };
 
   /**
    * A suggestion, a card's action or a held card's answer is sent to the chief
@@ -526,7 +554,7 @@ export function RosterSurface({ theme, layout, navigation }: PluginScreenProps) 
       <View style={styles.screen}>
         {header}
         {banners.length === 0 ? null : <View style={styles.banners}>{banners}</View>}
-        <ChiefBar chief={chief} theme={theme} compact onChanged={refresh} />
+        <ChiefBar chief={chief} theme={theme} compact docked={docked} onTalk={onTalk} onChanged={refresh} />
         <View style={styles.tabs}>
           {tabs.map((id) => (
             <Pressable
@@ -571,7 +599,7 @@ export function RosterSurface({ theme, layout, navigation }: PluginScreenProps) 
     <View style={styles.screen}>
       {header}
       {banners.length === 0 ? null : <View style={styles.banners}>{banners}</View>}
-      <ChiefBar chief={chief} theme={theme} compact={false} onChanged={refresh} />
+      <ChiefBar chief={chief} theme={theme} compact={false} docked={docked} onTalk={onTalk} onChanged={refresh} />
       <View style={{ flex: 1, minHeight: 0 }}>
         {rightPane === "board" ? team : <FilesView theme={theme} compact={false} request={filesRequest} />}
       </View>

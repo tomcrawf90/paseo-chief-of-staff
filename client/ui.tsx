@@ -22,9 +22,12 @@ export function IconButton({
   tone = "default",
   disabled = false,
   showLabel = false,
+  accessibilityLabel,
 }: {
   icon: string;
   label: string;
+  /** What a screen reader says, where the label drawn is shorter than the button's name. Defaults to `label`. */
+  accessibilityLabel?: string;
   theme: PluginTheme;
   onPress: () => void;
   tone?: Tone;
@@ -58,7 +61,7 @@ export function IconButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

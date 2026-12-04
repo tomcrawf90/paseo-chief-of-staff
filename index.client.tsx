@@ -4,6 +4,7 @@ import { RosterSurface, bindSettingsOpener } from "./client/roster";
 import { AgentPanel, WorkspacePanel } from "./client/panels";
 import { ROSTER_SCREEN_ID } from "./client/screen";
 import { SettingsScreen } from "./client/settings-screen";
+import { CHIEF_PANEL_ID, bindTalker } from "./client/talk";
 import { RosterSidebarItem } from "./client/sidebar";
 import { askChief, askChiefCommand, type ChiefCommand } from "./shared/roster";
 
@@ -32,6 +33,12 @@ export default function contribute(client: PluginClientContext) {
   bindSettingsOpener((id) => {
     client.openSettings(id);
   });
+  // Talk: the board beside the chief of staff's tab, its composer focused. A
+  // surface is given neither call, so they are lent the same way.
+  bindTalker({
+    openPanel: (id, options) => client.openPanel(id, options),
+    composers: (selector) => client.composers(selector),
+  });
   client.addSidebarHeaderItem({ id: ROSTER_SCREEN_ID, title: "Chief of Staff", Component: RosterSidebarItem });
   client.addSettingsScreen({ id: "chief-of-staff", title: "Chief of Staff", icon: "Briefcase", Component: SettingsScreen });
 
@@ -44,7 +51,7 @@ export default function contribute(client: PluginClientContext) {
     Component: WorkspacePanel,
   });
   client.addWorkspacePanel({
-    id: "chief-of-staff-agent",
+    id: CHIEF_PANEL_ID,
     title: "Chief of Staff",
     icon: "Briefcase",
     context: "agent",
@@ -115,5 +122,6 @@ export default function contribute(client: PluginClientContext) {
 
   return () => {
     bindSettingsOpener(null);
+    bindTalker(null);
   };
 }
